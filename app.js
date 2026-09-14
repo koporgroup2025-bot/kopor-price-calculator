@@ -95,23 +95,151 @@
     }, 1800);
   }
 
-  // Canned reply messages: each box saves its own edits, keyed by its id.
-  document.querySelectorAll('.message-text').forEach((ta) => {
-    const key = 'kopor.msg.' + ta.id;
-    const saved = localStorage.getItem(key);
-    if (saved !== null) ta.value = saved;
-    ta.addEventListener('input', () => {
-      localStorage.setItem(key, ta.value);
+  // Canned reply messages: stored as one editable list (title + text per
+  // set), so the team can add or remove sets themselves instead of the
+  // count being fixed in the HTML. `legacyKey` lets a first-time migration
+  // pick up any edits already saved under the old per-box storage scheme.
+  const MESSAGE_SETS_KEY = 'kopor.messageSets';
+  const DEFAULT_MESSAGE_SETS = [
+    {
+      id: 'tracking', legacyKey: 'msg-tracking', title: 'แจ้ง Tracking',
+      text: 'ถ้าหากทางร้านจัดส่งแล้วจะส่ง tracking no. ให้เลยน้าาาา',
+    },
+    {
+      id: 'payment', legacyKey: 'msg-payment', title: 'ข้อมูลการโอนเงิน',
+      text: 'สามารถโอนได้ที่บัญชี\n414-224975-0\nธนาคารไทยพาณิชย์ SCB\nศุภกร นิธิวรนันท์',
+    },
+    {
+      id: 'packaging', legacyKey: 'msg-packaging', title: 'ประกาศแพ็กเกจใหม่',
+      text: 'โก๋ขออัปเดตแพ็กเกจใหม่ของ "หมึกกังฟู" และ "กวาบี่กวาบอง" ค้าบบบ 🦑🥒\n\nกระปุกใหม่: รูปทรงอ้วนขึ้น สูงน้อยลง แต่ปริมาณกรัมเท่าเดิม! ยังคงเต็มอิ่มครับ! 💯⚖️\n\nเราเพิ่มการซีลฝาอลูมิเนียม (แทนแผ่นโฟมแบบเดิม) เพื่อล็อกความสดใหม่ และรักษาคุณภาพอาหารให้ดีที่สุดจนถึงมือคุณลูกค้าครับ\n"ปลอดภัย แน่นหนา แน่นอน!" 🔒\n\nขอบพระคุณคุณลูกค้าที่อุดหนุนและซัพพอร์ตทางร้านมาโดยตลอดนะค้าบบบ 😎🙏💖',
+    },
+    {
+      id: 'moo', legacyKey: 'msg-moo', title: 'หมูหมัดฮุค (สินค้า)',
+      text: '🐷หมูหมัดฮุค🐷\nเริ่มต้นกระปุกละ 149 บาท\n\nหมูหมักซอสสเต๊ก เนื้อสันในนุ่มละลายในปาก มันน้อย เสริฟพร้อมน้ำจิ้มซีฟู้ดสูตรคุณแม่ อร่อยครบรสไม่เหมือนใคร\n\nค่าส่ง 150 บาท\nจัดส่งแบบเย็น ราคาเหมา\nรับสินค้าทันที 1-2 วัน\nSAMEDAY-DELIVERY',
+    },
+    {
+      id: 'squid', legacyKey: 'msg-squid', title: 'หมึกกังฟู (สินค้า)',
+      text: '🦑 หมึกกังฟู 🦑\nเริ่มต้นกระปุกละ 199 บาท\n\nหมึกกังฟู กรอบพรีเมียม โปรตีนล้วนๆไม่มีแป้ง หอมรสชีสแบบโรงหนัง ดิปด้วยซอสทรัฟเฟิ้ลสุดลงตัว\n\nค่าส่ง 50 บาท\nNORMAL-DELIVERY',
+    },
+    {
+      id: 'kwabee', legacyKey: 'msg-kwabee', title: 'กวาบี่กวาบอง (สินค้า)',
+      text: '🥒 กวาบี่กวาบอง 🥒\nเริ่มต้นกระปุกละ 149 บาท\n\nแตงกวาดองซอสโชยุราดด้วยน้ำจิ้มเสฉวน คำเดียวสดชื่น ครบรส เปรี้ยว เค็ม หวาน หอมน้ำมันงาเลย\n\nค่าส่ง 150 บาท\nจัดส่งแบบเย็น ราคาเหมา\nรับสินค้าทันที 1-2 วัน\nSAMEDAY-DELIVERY',
+    },
+    {
+      id: 'promo', legacyKey: 'msg-promo', title: 'โปรโมชั่น (2 สินค้า)',
+      text: '🥒🥒🆚🐷🐷\nPromotion : กวาบี่กวาบอง/หมูหมัดฮุค\n🔸 **3 กระปุก 379 บาท**\n(ปกติ 447 บาท)\n💰 ประหยัดทันที 68 บาท\n\n🔥 **5 กระปุก 739 บาท\nส่งฟรีทั่วประเทศ**\n(ปกติ 895 บาท)\n💰 ประหยัดรวม 156 บาท\nไม่มีค่าส่งอีกต่อไป\n\n===============\n🦑🦑🦑🦑🦑\nPromotion : หมึกกังฟู\n🔸 **2 กระปุก 369 บาท**\n(ปกติ 398 บาท)\n💰 ประหยัดทันที 29 บาท\n\n🔥 **3 กระปุก 597 บาท\nส่งฟรีทั่วประเทศ**\n(ปกติ 647 บาท)\n💰 ประหยัดรวม 50 บาท\nไม่มีค่าส่งอีกต่อไป\n\n🎉Promotion ข้างต้นสามารถคละได้ แต่จะยึดราคาเป็นโปรของแตงกวาเลยครับ แต่จะ +50 บาทในทุกๆจำนวนหมึกที่คละเข้าไปแทนครับ',
+    },
+    {
+      id: 'cookMoo', legacyKey: 'msg-cook-moo', title: 'วิธีทำหมู',
+      text: '**🐷 วิธีการทำหมู (อัปเดตใหม่เพื่อความนุ่มฟินกว่าเดิม!)**\n\n▶️ เนื่องจาก Feedback จากคุณลูกค้า ทางร้านจึงได้ปรับเปลี่ยนรูปแบบใหม่นะครับ จากเดิมที่เป็นชิ้นเล็กร้านหั่นให้ **เปลี่ยนเป็นชิ้นใหญ่เพื่อให้คุณลูกค้าทำเสร็จแล้วนำมาหั่นเอง** ✨วิธีนี้จะได้เนื้อหมูที่นุ่มชุ่มฉ่ำกว่าเดิม และหน้าตาตรงปกตรงตามภาพขายเลยครับ 🤤\n\n---\n\n**⏱️ ปรับเวลาการทำใหม่ (ข้างกระปุก)**\n\n* เปลี่ยนจาก: อบพลิกฝั่งละ 4 นาที\n* **เปลี่ยนเป็น: อบพลิกฝั่งละ 8 นาที**\n* ⌛ *รวมเวลาใช้เวลา Cooking ทั้งหมด 16 นาทีครับ*\n\n---\n\n**💡 ทริคความอร่อยเพิ่มเติม**\n\n* 🔪 คุณลูกค้าสามารถลองหั่นตรงกลางเพื่อเช็คความสุกได้เลยครับ\n* ▶️ เนื่องจากส่วนหมูที่ร้านใช้เป็น **"สันใน"** เมื่อสุกแล้วเนื้ออาจจะมีสีอมชมพูหรือแดงได้บ้างนิดหน่อยนะครับ **ให้เช็คดูแค่ว่าไม่มีเลือดซึมออกมาก็ถือว่าสุกพร้อมทานแล้วครับ**\n* ⚠️ *ไม่แนะนำให้อบนานเกินไป ไม่งั้นเนื้อหมูอาจจะแห้งเกินไป (Overcooked) ได้ครับ*',
+    },
+    {
+      id: 'noCod', title: 'ไม่มีเก็บเงินปลายทาง (COD)',
+      text: 'ขออภัยค่าคุณลูกค้า ทางร้านเรายังไม่มีชำระปลายทางนะคะ แต่มั่นใจได้ค่า ร้านเรามีหน้าร้านอยู่ที่อุดมสุข ร้าน craftfiti bkk ค่า\n\nhttps://maps.app.goo.gl/2i9QsoDT8qX4Nsuj9?g_st=ic',
+    },
+  ];
+
+  function loadMessageSets() {
+    const saved = localStorage.getItem(MESSAGE_SETS_KEY);
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      } catch (err) {
+        // fall through to defaults below on corrupt data
+      }
+    }
+    // First run: carry over any edits saved under the old per-box keys.
+    return DEFAULT_MESSAGE_SETS.map((m) => {
+      const legacy = m.legacyKey ? localStorage.getItem('kopor.msg.' + m.legacyKey) : null;
+      return { id: m.id, title: m.title, text: legacy !== null ? legacy : m.text };
     });
+  }
+
+  let messageSets = loadMessageSets();
+
+  function saveMessageSets() {
+    localStorage.setItem(MESSAGE_SETS_KEY, JSON.stringify(messageSets));
+  }
+  saveMessageSets(); // normalize onto the new storage key right away
+
+  const messagesList = document.getElementById('messagesList');
+  const addMessageBtn = document.getElementById('addMessageBtn');
+
+  function renderMessageSets() {
+    messagesList.innerHTML = '';
+    messageSets.forEach((set, index) => {
+      const section = document.createElement('section');
+      section.className = 'message-set';
+
+      const header = document.createElement('div');
+      header.className = 'message-set-header';
+
+      const badge = document.createElement('span');
+      badge.className = 'message-set-index';
+      badge.textContent = String(index + 1);
+
+      const titleInput = document.createElement('input');
+      titleInput.type = 'text';
+      titleInput.className = 'message-title';
+      titleInput.value = set.title;
+      titleInput.setAttribute('aria-label', 'ชื่อชุดข้อความ');
+      titleInput.addEventListener('input', () => {
+        set.title = titleInput.value;
+        saveMessageSets();
+      });
+
+      const deleteBtn = document.createElement('button');
+      deleteBtn.type = 'button';
+      deleteBtn.className = 'msg-delete-btn';
+      deleteBtn.setAttribute('aria-label', 'ลบชุดข้อความนี้');
+      deleteBtn.textContent = '🗑';
+      deleteBtn.addEventListener('click', () => {
+        if (window.confirm('ลบชุดข้อความ "' + (set.title || 'ไม่มีชื่อ') + '" ใช่ไหม?')) {
+          messageSets = messageSets.filter((m) => m !== set);
+          saveMessageSets();
+          renderMessageSets();
+        }
+      });
+
+      header.appendChild(badge);
+      header.appendChild(titleInput);
+      header.appendChild(deleteBtn);
+
+      const textarea = document.createElement('textarea');
+      textarea.className = 'message-text';
+      textarea.rows = 6;
+      textarea.value = set.text;
+      textarea.addEventListener('input', () => {
+        set.text = textarea.value;
+        saveMessageSets();
+      });
+
+      const copyMsgBtn = document.createElement('button');
+      copyMsgBtn.type = 'button';
+      copyMsgBtn.className = 'msg-copy-btn';
+      copyMsgBtn.textContent = 'คัดลอก';
+      copyMsgBtn.addEventListener('click', async () => {
+        await copyToClipboard(textarea.value);
+        flashCopied(copyMsgBtn, 'คัดลอก');
+      });
+
+      section.appendChild(header);
+      section.appendChild(textarea);
+      section.appendChild(copyMsgBtn);
+      messagesList.appendChild(section);
+    });
+  }
+
+  addMessageBtn.addEventListener('click', () => {
+    messageSets.push({ id: 'custom-' + Date.now(), title: 'ชุดข้อความใหม่', text: '' });
+    saveMessageSets();
+    renderMessageSets();
+    const lastTextarea = messagesList.querySelector('.message-set:last-child .message-text');
+    if (lastTextarea) lastTextarea.focus();
   });
 
-  document.querySelectorAll('.msg-copy-btn').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      const ta = document.getElementById(btn.dataset.for);
-      await copyToClipboard(ta.value);
-      flashCopied(btn, 'คัดลอก');
-    });
-  });
+  renderMessageSets();
 
   const PAYMENT_INFO_KEY = 'kopor.paymentInfo';
   const DEFAULT_PAYMENT_INFO =

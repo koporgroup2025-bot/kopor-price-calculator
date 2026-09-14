@@ -98,6 +98,12 @@ main {
   text-align: center;
 }
 
+#messagesList {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
 .message-set {
   background: var(--card-bg);
   border-radius: var(--radius);
@@ -105,9 +111,77 @@ main {
   padding: 1rem;
 }
 
-.message-set h2 {
+.message-set-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.6rem;
+}
+
+.message-set-index {
+  flex-shrink: 0;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  background: var(--bg);
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.message-title {
+  flex: 1;
+  min-width: 0;
+  padding: 0.4rem 0.5rem;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
   font-size: 0.95rem;
-  margin: 0 0 0.6rem;
+  font-weight: 700;
+  color: var(--text);
+  font-family: inherit;
+}
+
+.message-title:focus {
+  border-color: var(--border);
+  background: var(--bg);
+  outline: none;
+}
+
+.msg-delete-btn {
+  flex-shrink: 0;
+  width: 2rem;
+  height: 2rem;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  font-size: 1rem;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.msg-delete-btn:active {
+  background: var(--border);
+}
+
+.add-message-btn {
+  width: 100%;
+  padding: 0.85rem;
+  border: 2px dashed var(--border);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.add-message-btn:active {
+  background: var(--card-bg);
 }
 
 .message-text {

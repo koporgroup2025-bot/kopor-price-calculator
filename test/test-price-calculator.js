@@ -7,6 +7,7 @@ const {
   calculatePrice,
   calculateOrderPrice,
   calculateOrderQuote,
+  calculatePickupQuote,
   formatShippingLine,
 } = require('../price-calculator.js');
 
@@ -286,6 +287,64 @@ for (const c of shippingChecks) {
   if (!pass) failures++;
   console.log(`${pass ? 'PASS' : 'FAIL'} - formatShippingLine(${c.shipping}): expected ${JSON.stringify(c.want)}, got ${JSON.stringify(got)}`);
 }
+
+// calculatePickupQuote() checks — store-pickup mode (PWA only). Exact
+// grand/pickupLine expectations confirmed by owner 2026-09-24.
+const pickupCases = [
+  { args: [3, 0, 0], grand: 379, pickupLine: 'รับเองที่ร้าน: ไม่มีค่าจัดส่ง' },
+  { args: [4, 0, 0], grand: 596, pickupLine: 'รับเองที่ร้าน: ไม่มีค่าจัดส่ง' },
+  { args: [5, 0, 0], grand: 589, pickupLine: 'รับเองที่ร้าน: คืนค่าส่งเย็นที่รวมในโปร = -150 บาท' },
+  { args: [10, 0, 0], grand: 1172, pickupLine: 'รับเองที่ร้าน: คืนค่าส่งเย็นที่รวมในโปร = -150 บาท' },
+  { args: [0, 0, 2], grand: 369, pickupLine: 'รับเองที่ร้าน: ไม่มีค่าจัดส่ง' },
+  { args: [0, 0, 3], grand: 547, pickupLine: 'รับเองที่ร้าน: คืนค่าส่งปกติที่รวมในโปร = -50 บาท' },
+  { args: [0, 0, 6], grand: 1094, pickupLine: 'รับเองที่ร้าน: คืนค่าส่งปกติที่รวมในโปร = -50 บาท' },
+  { args: [2, 4, 3], grand: 1267, pickupLine: 'รับเองที่ร้าน: คืนค่าส่งเย็นที่รวมในโปร = -150 บาท' },
+  { args: [3, 0, 1], grand: 578, pickupLine: 'รับเองที่ร้าน: ไม่มีค่าจัดส่ง' },
+  { args: [0, 0, 0], grand: 0, pickupLine: '' },
+];
+for (const c of pickupCases) {
+  totalChecks++;
+  const result = calculatePickupQuote(c.args[0], c.args[1], c.args[2]);
+  const pass = result.grand === c.grand && result.pickupLine === c.pickupLine;
+  if (!pass) failures++;
+  console.log(
+    `${pass ? 'PASS' : 'FAIL'} - calculatePickupQuote(${c.args.join(',')}): expected grand=${c.grand} pickupLine=${JSON.stringify(c.pickupLine)}, got grand=${result.grand} pickupLine=${JSON.stringify(result.pickupLine)}`
+  );
+}
+
+// Sweep: pickup steps must equal delivery steps, and pickup.grand must
+// equal delivery.grand minus the exact refund/no-charge rule for every
+// non-empty combo moo 0..8 x kwabee 0..8 x squid 0..12.
+for (let moo = 0; moo <= 8; moo++) {
+  for (let kwabee = 0; kwabee <= 8; kwabee++) {
+    for (let squid = 0; squid <= 12; squid++) {
+      if (moo + kwabee + squid === 0) continue;
+      totalChecks++;
+      const delivery = calculateOrderQuote(moo, kwabee, squid);
+      const pickup = calculatePickupQuote(moo, kwabee, squid);
+      const expectedDelta = delivery.shipping > 0 ? delivery.shipping : (moo + kwabee > 0 ? 150 : 50);
+      let pass = true;
+      let detail = '';
+      if (JSON.stringify(pickup.steps) !== JSON.stringify(delivery.steps)) {
+        pass = false;
+        detail = 'steps mismatch';
+      }
+      if (pickup.grand !== delivery.grand - expectedDelta) {
+        pass = false;
+        detail += ` grand ${pickup.grand} !== ${delivery.grand - expectedDelta}`;
+      }
+      if (pickup.grand > delivery.grand) {
+        pass = false;
+        detail += ' pickup.grand > delivery.grand';
+      }
+      if (!pass) {
+        failures++;
+        console.log(`FAIL - pickup sweep moo=${moo} kwabee=${kwabee} squid=${squid}: ${detail}`);
+      }
+    }
+  }
+}
+console.log(`Pickup sweep done: moo 0..8 x kwabee 0..8 x squid 0..12, non-empty combos checked.`);
 
 if (failures > 0) {
   console.log(`\n${failures} test(s) failed.`);

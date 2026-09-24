@@ -262,13 +262,27 @@
   const emptyState = document.getElementById('emptyState');
   const resultBody = document.getElementById('resultBody');
   const stepsList = document.getElementById('stepsList');
-  const shippingText = document.getElementById('shippingText');
+  const shippingLine = document.getElementById('shippingLine');
   const grandAmount = document.getElementById('grandAmount');
   const copyBtn = document.getElementById('copyBtn');
   const resetBtn = document.getElementById('resetBtn');
   const paymentInfo = document.getElementById('paymentInfo');
 
   let lastSummaryText = '';
+
+  // Fulfillment mode toggle: "delivery" (default, priced/texted exactly as
+  // before) or "pickup" (PWA-only — see calculatePickupQuote() in
+  // price-calculator.js for the pricing rule). Never persisted: always
+  // resets to delivery on load/reset, same as the passcode.
+  let fulfillment = 'delivery';
+  const modeBtns = document.querySelectorAll('.mode-btn');
+  modeBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      fulfillment = btn.dataset.mode;
+      modeBtns.forEach((b) => b.classList.toggle('active', b === btn));
+      render();
+    });
+  });
 
   function getQty(id) {
     const n = parseInt(inputs[id].value, 10);
@@ -287,7 +301,7 @@
     return n.toLocaleString('en-US');
   }
 
-  function buildSummaryText(qtys, result) {
+  function buildSummaryText(qtys, delivery, pickup) {
     const lines = ['สรุปรายการค่ะ 🧾'];
     for (const key of ['squidQty', 'mooQty', 'kwabeeQty']) {
       if (qtys[key] > 0) {
@@ -296,12 +310,16 @@
     }
     lines.push('');
     lines.push('รายละเอียดราคา:');
-    for (const step of result.steps) {
+    for (const step of delivery.steps) {
       lines.push(step);
     }
-    lines.push('- ' + window.PriceCalculator.formatShippingLine(result.shipping));
+    if (fulfillment === 'pickup') {
+      lines.push('- ' + pickup.pickupLine);
+    } else {
+      lines.push('- ' + window.PriceCalculator.formatShippingLine(delivery.shipping));
+    }
     lines.push('');
-    lines.push(`ยอดชำระทั้งหมด: ${fmt(result.grand)} บาท`);
+    lines.push(`ยอดชำระทั้งหมด: ${fmt(fulfillment === 'pickup' ? pickup.grand : delivery.grand)} บาท`);
     lines.push('');
     lines.push(paymentInfo.value.trim());
     lines.push('');
@@ -311,7 +329,7 @@
 
   function render() {
     const qtys = readQtys();
-    const result = window.PriceCalculator.calculatePrice(qtys);
+    const delivery = window.PriceCalculator.calculatePrice(qtys);
     const hasOrder = qtys.squidQty + qtys.mooQty + qtys.kwabeeQty > 0;
 
     if (!hasOrder) {
@@ -325,22 +343,25 @@
     resultBody.hidden = false;
 
     stepsList.innerHTML = '';
-    for (const step of result.steps) {
+    for (const step of delivery.steps) {
       const li = document.createElement('li');
       li.textContent = step;
       stepsList.appendChild(li);
     }
 
-    if (result.shipping === 0) {
-      shippingText.textContent = 'ฟรี 🎉';
-      shippingText.classList.add('free');
+    let pickup = null;
+    if (fulfillment === 'pickup') {
+      pickup = window.PriceCalculator.calculatePickupQuote(qtys.mooQty, qtys.kwabeeQty, qtys.squidQty);
+      shippingLine.textContent = pickup.pickupLine;
+      shippingLine.classList.toggle('free', pickup.discount > 0);
+      grandAmount.textContent = fmt(pickup.grand);
     } else {
-      shippingText.textContent = `${fmt(result.shipping)} บาท (${result.shipping === 150 ? 'ส่งเย็น' : 'ส่งปกติ'})`;
-      shippingText.classList.remove('free');
+      shippingLine.textContent = window.PriceCalculator.formatShippingLine(delivery.shipping);
+      shippingLine.classList.toggle('free', delivery.shipping === 0);
+      grandAmount.textContent = fmt(delivery.grand);
     }
 
-    grandAmount.textContent = fmt(result.grand);
-    lastSummaryText = buildSummaryText(qtys, result);
+    lastSummaryText = buildSummaryText(qtys, delivery, pickup);
   }
 
   function clampInput(el) {
@@ -373,6 +394,8 @@
     Object.values(inputs).forEach((el) => {
       el.value = 0;
     });
+    fulfillment = 'delivery';
+    modeBtns.forEach((b) => b.classList.toggle('active', b.dataset.mode === 'delivery'));
     render();
   });
 

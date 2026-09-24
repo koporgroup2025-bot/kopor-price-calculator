@@ -345,8 +345,32 @@ main {
   font-weight: 600;
 }
 
-.shipping-line .free {
+.shipping-line.free {
   color: var(--success-text);
+}
+
+.mode-toggle {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.mode-btn {
+  flex: 1;
+  padding: 0.7rem;
+  border: 2px solid var(--border);
+  border-radius: 10px;
+  background: var(--card-bg);
+  color: var(--text-muted);
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.mode-btn.active {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
 }
 
 .grand-total {

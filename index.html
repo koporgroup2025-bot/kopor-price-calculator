@@ -34,6 +34,10 @@
 
 <main>
 <div id="calcPanel" class="tab-panel">
+  <div class="mode-toggle" role="group" aria-label="วิธีรับสินค้า">
+    <button type="button" class="mode-btn active" data-mode="delivery">🚚 จัดส่ง</button>
+    <button type="button" class="mode-btn" data-mode="pickup">🏪 รับเองที่ร้าน</button>
+  </div>
   <section class="qty-section" aria-label="จำนวนสินค้า">
     <div class="qty-row" data-product="squidQty">
       <label for="squidQty">หมึกกังฟู <span class="price-hint">199 บาท/กระปุก</span></label>
@@ -72,9 +76,7 @@
       <div class="breakdown">
         <h2>รายละเอียดราคา</h2>
         <ul id="stepsList"></ul>
-        <div class="shipping-line">
-          ค่าจัดส่ง = <span id="shippingText"></span>
-        </div>
+        <div class="shipping-line" id="shippingLine"></div>
       </div>
 
       <div class="grand-total">

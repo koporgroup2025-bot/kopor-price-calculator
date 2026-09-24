@@ -521,6 +521,49 @@
     };
   }
 
+  /**
+   * Store-pickup mode (PWA only — the LINE bot always prices for delivery,
+   * this function does not exist there). Owner-approved rule (2026-09-24):
+   * price the order EXACTLY like delivery (same promos, same steps), but
+   * pickup never pays the courier — if the delivery shipping charge was
+   * already 0 (a free-shipping promo was reached), refund that shipping
+   * value once as an explicit discount (150 if any moo/kwabee in the
+   * order, else 50) instead of charging it.
+   * @param {number} mooQty
+   * @param {number} kwabeeQty
+   * @param {number} squidQty
+   * @returns {{total:number, discount:number, grand:number, steps:string[], pickupLine:string}}
+   */
+  function calculatePickupQuote(mooQty, kwabeeQty, squidQty) {
+    const q = calculateOrderQuote(mooQty, kwabeeQty, squidQty);
+    const moo = Math.max(0, Math.floor(mooQty || 0));
+    const kwabee = Math.max(0, Math.floor(kwabeeQty || 0));
+    const squid = Math.max(0, Math.floor(squidQty || 0));
+
+    if (moo + kwabee + squid === 0) {
+      return { total: 0, discount: 0, grand: 0, steps: [], pickupLine: '' };
+    }
+    if (q.shipping > 0) {
+      return { total: q.total, discount: 0, grand: q.total, steps: q.steps, pickupLine: 'รับเองที่ร้าน: ไม่มีค่าจัดส่ง' };
+    }
+    if (moo + kwabee > 0) {
+      return {
+        total: q.total,
+        discount: 150,
+        grand: q.total - 150,
+        steps: q.steps,
+        pickupLine: 'รับเองที่ร้าน: คืนค่าส่งเย็นที่รวมในโปร = -150 บาท',
+      };
+    }
+    return {
+      total: q.total,
+      discount: 50,
+      grand: q.total - 50,
+      steps: q.steps,
+      pickupLine: 'รับเองที่ร้าน: คืนค่าส่งปกติที่รวมในโปร = -50 บาท',
+    };
+  }
+
   return {
     calculateSquidPrice,
     calculateColdPrice,
@@ -528,6 +571,7 @@
     calculateOrderPrice,
     calculatePrice,
     calculateOrderQuote,
+    calculatePickupQuote,
     formatOrderSteps,
     formatShippingLine,
     formatBaht,

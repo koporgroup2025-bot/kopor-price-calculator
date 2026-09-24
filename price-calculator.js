@@ -43,6 +43,19 @@
  *   cold3+squid2→839 (candidate A/B tie — promo zone, protects the base)
  *   cold2+squid5→1258 (candidate B wins — pure squid excess earns its own pair discount)
  *   squid6→1144, squid9→1691, cold10→1322 (repeat-base blocks beat plain pairs/sets)
+ *
+ * Customer-readable text (2026-09-23 revision): the pricing functions
+ * above no longer build any text themselves — they return `buckets`, a
+ * plain description of which promo tier(s) were used and how much each
+ * one costs (see the bucket shape in formatOrderSteps() below). A single
+ * formatter, formatOrderSteps(), turns those buckets plus the customer's
+ * actual product quantities into the numbered, per-product breakdown
+ * shown to customers — allocating real product units into each bucket,
+ * folding the squid +50 surcharge into the promo line it belongs to, and
+ * merging repeated identical blocks into one "× N ชุด" line. This keeps
+ * the money math and the wording completely separate: changing the text
+ * can never change a price, and every price still flows through exactly
+ * the same candidate logic described above.
  */
 (function (root, factory) {
   const mod = factory();
@@ -111,17 +124,49 @@
     return { cost: dp[R].cost, counts, units };
   }
 
-  /** Renders a bestBlockCombo() result into step lines, biggest block first. */
-  function blockStepLines(combo, blocksInDisplayOrder, unitPrice) {
-    const lines = [];
-    blocksInDisplayOrder.forEach((b) => {
-      const n = combo.counts[b.size] || 0;
-      if (n > 0) lines.push('เพิ่มอีก ' + n + ' ' + b.label + ' = ' + formatBaht(n * b.value) + ' บาท');
-    });
-    if (combo.units > 0) {
-      lines.push('เพิ่มอีก ' + combo.units + ' กระปุกเดี่ยว = ' + formatBaht(combo.units * unitPrice) + ' บาท');
+  /**
+   * Turns a bestBlockCombo() result (for squid's own block table) into
+   * buckets: one `repeat` bucket (size 3, 547) per 3-block found, then one
+   * `block` bucket (size 2, 369) per 2-block found, then — if any single
+   * units are left over — ONE `plain` bucket covering all of them.
+   */
+  function squidTailBuckets(R) {
+    const combo = bestBlockCombo(R, SQUID_BLOCKS, 199);
+    const buckets = [];
+    const repeatCount = combo.counts[3] || 0;
+    for (let i = 0; i < repeatCount; i++) {
+      buckets.push({ family: 'squid', kind: 'repeat', size: 3, price: 547 });
     }
-    return lines;
+    const blockCount = combo.counts[2] || 0;
+    for (let i = 0; i < blockCount; i++) {
+      buckets.push({ family: 'squid', kind: 'block', size: 2, price: 369 });
+    }
+    if (combo.units > 0) {
+      buckets.push({ family: 'squid', kind: 'plain', size: combo.units, price: combo.units * 199 });
+    }
+    return { buckets, cost: combo.cost };
+  }
+
+  /**
+   * Same idea as squidTailBuckets(), for cold's own block table: one
+   * `repeat` bucket (size 5, 583) per 5-block, then one `block` bucket
+   * (size 3, 379) per 3-block, then one `plain` bucket for any leftover.
+   */
+  function coldTailBuckets(R) {
+    const combo = bestBlockCombo(R, COLD_BLOCKS, 149);
+    const buckets = [];
+    const repeatCount = combo.counts[5] || 0;
+    for (let i = 0; i < repeatCount; i++) {
+      buckets.push({ family: 'cold', kind: 'repeat', size: 5, price: 583 });
+    }
+    const blockCount = combo.counts[3] || 0;
+    for (let i = 0; i < blockCount; i++) {
+      buckets.push({ family: 'cold', kind: 'block', size: 3, price: 379 });
+    }
+    if (combo.units > 0) {
+      buckets.push({ family: 'cold', kind: 'plain', size: combo.units, price: combo.units * 149 });
+    }
+    return { buckets, cost: combo.cost };
   }
 
   /**
@@ -129,28 +174,26 @@
    * shipping); past that, the cheapest combination of pairs (369/2 units)
    * and repeat-base blocks (547/3 units) is used, with any leftover
    * single at 199.
+   * @return {{total:number, shipping:number, grand:number, buckets:Array}}
    */
   function calculateSquidPrice(qty) {
     if (!qty || qty <= 0) {
-      return { total: 0, shipping: 0, grand: 0, steps: [] };
+      return { total: 0, shipping: 0, grand: 0, buckets: [] };
     }
     if (qty === 1) {
-      return { total: 199, shipping: 50, grand: 249, steps: ['หมึกกังฟู 1 กระปุก = ' + formatBaht(199) + ' บาท'] };
+      return { total: 199, shipping: 50, grand: 249, buckets: [{ family: 'squid', kind: 'plain', size: 1, price: 199 }] };
     }
     if (qty === 2) {
-      return { total: 369, shipping: 50, grand: 419, steps: ['โปรหมึกกังฟู 2 กระปุก = ' + formatBaht(369) + ' บาท (ปกติ 398 บาท)'] };
+      return { total: 369, shipping: 50, grand: 419, buckets: [{ family: 'squid', kind: 'intro', size: 2, price: 369 }] };
     }
     if (qty === 3) {
-      return { total: 597, shipping: 0, grand: 597, steps: ['โปรฐานหมึกกังฟู 3 กระปุก = ' + formatBaht(597) + ' บาท (ปลดล็อกส่งฟรี)'] };
+      return { total: 597, shipping: 0, grand: 597, buckets: [{ family: 'squid', kind: 'base', size: 3, price: 597 }] };
     }
 
-    const R = qty - 3;
-    const combo = bestBlockCombo(R, SQUID_BLOCKS, 199);
-    const steps = ['โปรฐานหมึกกังฟู 3 กระปุก = ' + formatBaht(597) + ' บาท (ปลดล็อกส่งฟรี)'].concat(
-      blockStepLines(combo, SQUID_BLOCKS, 199)
-    );
-    const total = 597 + combo.cost;
-    return { total, shipping: 0, grand: total, steps };
+    const tail = squidTailBuckets(qty - 3);
+    const buckets = [{ family: 'squid', kind: 'base', size: 3, price: 597 }].concat(tail.buckets);
+    const total = 597 + tail.cost;
+    return { total, shipping: 0, grand: total, buckets };
   }
 
   /**
@@ -158,34 +201,32 @@
    * (739 บาท, free shipping); past that, the cheapest combination of sets
    * (379/3 units) and repeat-base blocks (583/5 units) is used, with any
    * leftover single(s) at 149.
+   * @return {{total:number, shipping:number, grand:number, buckets:Array}}
    */
   function calculateColdPrice(qty) {
     if (!qty || qty <= 0) {
-      return { total: 0, shipping: 0, grand: 0, steps: [] };
+      return { total: 0, shipping: 0, grand: 0, buckets: [] };
     }
     if (qty === 1) {
-      return { total: 149, shipping: 150, grand: 299, steps: ['หมู/แตงกวา 1 กระปุก = ' + formatBaht(149) + ' บาท'] };
+      return { total: 149, shipping: 150, grand: 299, buckets: [{ family: 'cold', kind: 'plain', size: 1, price: 149 }] };
     }
     if (qty === 2) {
-      return { total: 298, shipping: 150, grand: 448, steps: ['หมู/แตงกวา 2 กระปุก = ' + formatBaht(298) + ' บาท'] };
+      return { total: 298, shipping: 150, grand: 448, buckets: [{ family: 'cold', kind: 'plain', size: 2, price: 298 }] };
     }
     if (qty === 3) {
-      return { total: 379, shipping: 150, grand: 529, steps: ['โปรหมู/แตงกวา 3 กระปุก = ' + formatBaht(379) + ' บาท (ปกติ 447 บาท)'] };
+      return { total: 379, shipping: 150, grand: 529, buckets: [{ family: 'cold', kind: 'intro', size: 3, price: 379 }] };
     }
     if (qty === 4) {
-      return { total: 596, shipping: 150, grand: 746, steps: ['หมู/แตงกวา 4 กระปุก = ' + formatBaht(596) + ' บาท'] };
+      return { total: 596, shipping: 150, grand: 746, buckets: [{ family: 'cold', kind: 'plain', size: 4, price: 596 }] };
     }
     if (qty === 5) {
-      return { total: 739, shipping: 0, grand: 739, steps: ['โปรฐานหมู/แตงกวา 5 กระปุก = ' + formatBaht(739) + ' บาท (ปลดล็อกส่งฟรี)'] };
+      return { total: 739, shipping: 0, grand: 739, buckets: [{ family: 'cold', kind: 'base', size: 5, price: 739 }] };
     }
 
-    const R = qty - 5;
-    const combo = bestBlockCombo(R, COLD_BLOCKS, 149);
-    const steps = ['โปรฐานหมู/แตงกวา 5 กระปุก = ' + formatBaht(739) + ' บาท (ปลดล็อกส่งฟรี)'].concat(
-      blockStepLines(combo, COLD_BLOCKS, 149)
-    );
-    const total = 739 + combo.cost;
-    return { total, shipping: 0, grand: total, steps };
+    const tail = coldTailBuckets(qty - 5);
+    const buckets = [{ family: 'cold', kind: 'base', size: 5, price: 739 }].concat(tail.buckets);
+    const total = 739 + tail.cost;
+    return { total, shipping: 0, grand: total, buckets };
   }
 
   /**
@@ -193,6 +234,7 @@
    * justified candidates and returns whichever is cheapest — see the
    * file-level comment above for the full reasoning and the confirmed
    * anchor values this must reproduce.
+   * @return {{total:number, shipping:number, grand:number, buckets:Array}}
    */
   function calculateMixedPrice(coldQty, squidQty) {
     coldQty = coldQty || 0;
@@ -200,18 +242,15 @@
     const total = coldQty + squidQty;
     const base = calculateColdPrice(total);
 
-    // Candidate A: merged — combined qty into the cold table, flat +50/กระปุก squid surcharge.
-    const mergedSteps = base.steps.map((s) =>
-      s.replace('หมู/แตงกวา', 'สินค้ารวม').replace('โปรฐานหมู/แตงกวา', 'โปรฐานคละสินค้า').replace('โปรหมู/แตงกวา', 'โปรคละสินค้า')
-    );
-    if (squidQty > 0) {
-      mergedSteps.push('หมึกกังฟู ' + squidQty + ' กระปุก (รวมในชุดคละ) = ' + formatBaht(squidQty * 50) + ' บาท (คิดกระปุกละ 50 บาทเมื่อคละกับหมู/แตงกวา)');
-    }
+    // Candidate A: merged — combined qty into the cold table, flat +50/กระปุก
+    // squid surcharge. The buckets are all `cold`-family; the surcharge is
+    // folded in later by formatOrderSteps() once it knows which units
+    // (moo/kwabee/squid) actually landed in each bucket.
     const candidateA = {
       total: base.total + squidQty * 50,
       shipping: base.shipping,
       grand: base.total + squidQty * 50 + base.shipping,
-      steps: mergedSteps,
+      buckets: base.buckets,
     };
 
     const candidates = [candidateA];
@@ -232,7 +271,7 @@
         total: coldPart.total + squidPart.total,
         shipping: base.shipping,
         grand: coldPart.total + squidPart.total + base.shipping,
-        steps: coldPart.steps.concat(squidPart.steps),
+        buckets: coldPart.buckets.concat(squidPart.buckets),
       });
     }
 
@@ -240,19 +279,15 @@
     // formed its own excess (coldQty ≤ 5) and the order reaches the
     // shared base (total ≥ 5) at all. Unlike C, B always keeps the 739
     // base intact, so it can never undercut the protected combo tier.
+    // Note: no squid `base` bucket here — the excess buckets are built
+    // straight off squid's own block table with no base tier of its own.
     if (coldQty <= 5 && total >= 5) {
       const borrowed = Math.min(squidQty, 5 - coldQty);
       const excessSquid = squidQty - borrowed;
-      const excessCombo = excessSquid > 0 ? bestBlockCombo(excessSquid, SQUID_BLOCKS, 199) : { cost: 0, counts: {}, units: 0 };
-      const steps = ['โปรฐานคละสินค้า 5 กระปุก = ' + formatBaht(739) + ' บาท (ปลดล็อกส่งฟรี)'];
-      if (borrowed > 0) {
-        steps.push('หมึกกังฟู ' + borrowed + ' กระปุก (ใช้เติมฐาน) = ' + formatBaht(borrowed * 50) + ' บาท (คิดกระปุกละ 50 บาทเมื่อคละกับหมู/แตงกวา)');
-      }
-      if (excessSquid > 0) {
-        blockStepLines(excessCombo, SQUID_BLOCKS, 199).forEach((s) => steps.push('หมึกกังฟูส่วนเกิน: ' + s));
-      }
-      const bTotal = 739 + borrowed * 50 + excessCombo.cost;
-      candidates.push({ total: bTotal, shipping: 0, grand: bTotal, steps });
+      const excessTail = excessSquid > 0 ? squidTailBuckets(excessSquid) : { buckets: [], cost: 0 };
+      const bTotal = 739 + borrowed * 50 + excessTail.cost;
+      const bBuckets = [{ family: 'cold', kind: 'base', size: 5, price: 739 }].concat(excessTail.buckets);
+      candidates.push({ total: bTotal, shipping: 0, grand: bTotal, buckets: bBuckets });
     }
 
     let bestCandidate = candidates[0];
@@ -265,13 +300,14 @@
   /**
    * @param {number} coldQty จำนวนกระปุกหมู/แตงกวารวมกัน (0 ได้ถ้าไม่มี)
    * @param {number} squidQty จำนวนกระปุกหมึก (0 ได้ถ้าไม่มี)
+   * @return {{total:number, shipping:number, grand:number, buckets:Array}}
    */
   function calculateOrderPrice(coldQty, squidQty) {
     coldQty = coldQty || 0;
     squidQty = squidQty || 0;
 
     if (coldQty === 0 && squidQty === 0) {
-      return { total: 0, shipping: 0, grand: 0, steps: [] };
+      return { total: 0, shipping: 0, grand: 0, buckets: [] };
     }
     if (coldQty === 0) {
       return calculateSquidPrice(squidQty);
@@ -282,8 +318,173 @@
     return calculateMixedPrice(coldQty, squidQty);
   }
 
+  // Family/delivery-type labels + own list price, used by formatOrderSteps().
+  const FAM = { cold: 'หมู/แตงกวา', squid: 'หมึกกังฟู' };
+  const SHIP = { cold: 'ส่งเย็น', squid: 'ส่งปกติ' };
+  const UNIT_PRICE = { cold: 149, squid: 199 };
+  const CONTENT_LABELS = [
+    { key: 'moo', name: 'หมูหมัดฮุค' },
+    { key: 'kwabee', name: 'กวาบี่กวาบอง' },
+    { key: 'squid', name: 'หมึกกังฟู' },
+  ];
+
   /**
-   * Adapts calculateOrderPrice to the app's product names.
+   * Turns the `buckets` from calculateOrderPrice()/calculateMixedPrice()
+   * into the customer-readable numbered breakdown: every promo line names
+   * its product family + delivery type, lists which actual products (and
+   * how many of each) landed inside it, and folds the +50/กระปุก squid
+   * surcharge straight into the line it belongs to instead of showing it
+   * as a separate line.
+   *
+   * (a) Allocation: build one queue of units — mooQty × หมูหมัดฮุค, then
+   *     kwabeeQty × กวาบี่กวาบอง, then squidQty × หมึกกังฟู — and walk the
+   *     buckets in order, each one taking `size` units off the front of
+   *     the queue.
+   * (b) Surcharge: for a `cold`-family bucket, S = the number of หมึกกังฟู
+   *     units it received; surcharge = S*50. Squid-family buckets never
+   *     surcharge.
+   * (c) Merging: consecutive buckets with identical family/kind/size and
+   *     identical per-product counts collapse into one group of `m`
+   *     buckets (only `repeat`/`block` kinds ever produce m > 1).
+   * (d)-(g): see docs/relay/STEPTEXT-PLAN.md section 4.3 for the exact
+   *     text rules this implements; docs/relay/STEPTEXT-OUTPUT.md carries
+   *     the verification against the 10 expected outputs in section 4.4.
+   *
+   * @param {Array} buckets
+   * @param {number} mooQty
+   * @param {number} kwabeeQty
+   * @param {number} squidQty
+   * @return {string[]}
+   */
+  function formatOrderSteps(buckets, mooQty, kwabeeQty, squidQty) {
+    mooQty = mooQty || 0;
+    kwabeeQty = kwabeeQty || 0;
+    squidQty = squidQty || 0;
+    const totalUnits = mooQty + kwabeeQty + squidQty;
+
+    const queue = [];
+    for (let i = 0; i < mooQty; i++) queue.push('moo');
+    for (let i = 0; i < kwabeeQty; i++) queue.push('kwabee');
+    for (let i = 0; i < squidQty; i++) queue.push('squid');
+
+    let consumed = 0;
+    const allocated = buckets.map((bucket) => {
+      const counts = { moo: 0, kwabee: 0, squid: 0 };
+      for (let i = 0; i < bucket.size; i++) {
+        const unit = queue[consumed];
+        if (unit === undefined) {
+          throw new Error('formatOrderSteps: bucket sizes exceed the total number of units');
+        }
+        if (bucket.family === 'squid' && unit !== 'squid') {
+          throw new Error('formatOrderSteps: squid-family bucket received a non-squid unit');
+        }
+        counts[unit] += 1;
+        consumed += 1;
+      }
+      return { bucket, counts };
+    });
+    if (consumed !== totalUnits) {
+      throw new Error('formatOrderSteps: bucket sizes do not sum to the total number of units');
+    }
+
+    // (c) Merge consecutive buckets with identical family/kind/size/counts.
+    const groups = [];
+    allocated.forEach((item) => {
+      const last = groups[groups.length - 1];
+      if (
+        last &&
+        last.bucket.family === item.bucket.family &&
+        last.bucket.kind === item.bucket.kind &&
+        last.bucket.size === item.bucket.size &&
+        last.counts.moo === item.counts.moo &&
+        last.counts.kwabee === item.counts.kwabee &&
+        last.counts.squid === item.counts.squid
+      ) {
+        last.m += 1;
+      } else {
+        groups.push({ bucket: item.bucket, counts: item.counts, m: 1 });
+      }
+    });
+
+    const baseSeen = {};
+    const nextRepeatNum = {};
+
+    return groups.map((group, index) => {
+      const bucket = group.bucket;
+      const m = group.m;
+      const family = bucket.family;
+      const N = bucket.size;
+      const S = family === 'cold' ? group.counts.squid * m : 0;
+      const P = m * bucket.price;
+      const T = P + S * 50;
+
+      if (bucket.kind === 'base') baseSeen[family] = true;
+
+      // (d) PRICEPART — see plan section 4.3(d) for the exact rules.
+      let pricePart;
+      if (bucket.kind === 'repeat' && m > 1) {
+        const mult = m + ' × ' + formatBaht(bucket.price);
+        pricePart = S > 0
+          ? mult + ' + หมึกคละ ' + S + '×50 = ' + formatBaht(T) + ' บาท'
+          : '= ' + mult + ' = ' + formatBaht(P) + ' บาท';
+      } else {
+        pricePart = S > 0
+          ? formatBaht(P) + ' + หมึกคละ ' + S + '×50 = ' + formatBaht(T) + ' บาท'
+          : '= ' + formatBaht(P) + ' บาท';
+      }
+
+      const fam = FAM[family];
+      const ship = SHIP[family];
+      let header;
+      if (bucket.kind === 'plain') {
+        header = fam + ' ราคาปกติ ' + N + ' กระปุก ' + pricePart;
+      } else if (bucket.kind === 'intro') {
+        header = 'โปร' + fam + ' [' + ship + '] ' + N + ' กระปุก ' + pricePart;
+        if (S === 0) header += ' (ปกติ ' + formatBaht(N * UNIT_PRICE[family]) + ' บาท)';
+      } else if (bucket.kind === 'base') {
+        header = 'โปร' + fam + ' [' + ship + '] ' + N + ' กระปุก ' + pricePart + ' (ส่งฟรี)';
+      } else if (bucket.kind === 'repeat') {
+        let label = '';
+        if (baseSeen[family]) {
+          const start = nextRepeatNum[family] || 2;
+          const end = start + m - 1;
+          label = m > 1 ? 'ชุดที่ ' + start + '–' + end + ' ' : 'ชุดที่ ' + start + ' ';
+          nextRepeatNum[family] = end + 1;
+        }
+        header = 'โปร' + fam + ' [' + ship + '] ' + N + ' กระปุก ' + label + pricePart + ' (ไม่คิดค่าส่งซ้ำ)';
+      } else {
+        // block
+        header = m > 1
+          ? 'โปร' + fam + ' [' + ship + '] ' + N + ' กระปุก × ' + m + ' ชุด ' + pricePart
+          : 'โปร' + fam + ' [' + ship + '] ' + N + ' กระปุก ' + pricePart;
+      }
+
+      // (e) Contents line.
+      const contents = CONTENT_LABELS
+        .map((c) => ({ name: c.name, count: group.counts[c.key] * m }))
+        .filter((c) => c.count > 0)
+        .map((c) => c.name + ' ' + c.count)
+        .join(' + ');
+
+      // (f) Final line.
+      return (index + 1) + ') ' + header + '\n   ' + contents;
+    });
+  }
+
+  /**
+   * `150` → "ค่าจัดส่ง (ส่งเย็น) = 150 บาท", `50` → "ค่าจัดส่ง (ส่งปกติ) = 50 บาท",
+   * `0` → "ค่าจัดส่ง = ฟรี 🎉", any other value → "ค่าจัดส่ง = X บาท".
+   */
+  function formatShippingLine(shipping) {
+    if (shipping === 150) return 'ค่าจัดส่ง (ส่งเย็น) = 150 บาท';
+    if (shipping === 50) return 'ค่าจัดส่ง (ส่งปกติ) = 50 บาท';
+    if (shipping === 0) return 'ค่าจัดส่ง = ฟรี 🎉';
+    return 'ค่าจัดส่ง = ' + formatBaht(shipping) + ' บาท';
+  }
+
+  /**
+   * Adapts calculateOrderPrice to the app's product names and turns the
+   * result's buckets into customer-readable steps text.
    * @param {{squidQty:number, mooQty:number, kwabeeQty:number}} qtys
    * @returns {{steps:string[], shipping:number, grand:number}}
    */
@@ -294,7 +495,30 @@
     const coldQty = mooQty + kwabeeQty;
 
     const r = calculateOrderPrice(coldQty, squidQty);
-    return { steps: r.steps, shipping: r.shipping, grand: r.grand };
+    return { steps: formatOrderSteps(r.buckets, mooQty, kwabeeQty, squidQty), shipping: r.shipping, grand: r.grand };
+  }
+
+  /**
+   * Same computation as calculatePrice(), taking the three quantities
+   * directly instead of a qtys object, and also returning `total`.
+   * @param {number} mooQty
+   * @param {number} kwabeeQty
+   * @param {number} squidQty
+   * @returns {{total:number, shipping:number, grand:number, steps:string[]}}
+   */
+  function calculateOrderQuote(mooQty, kwabeeQty, squidQty) {
+    mooQty = Math.max(0, Math.floor(mooQty || 0));
+    kwabeeQty = Math.max(0, Math.floor(kwabeeQty || 0));
+    squidQty = Math.max(0, Math.floor(squidQty || 0));
+    const coldQty = mooQty + kwabeeQty;
+
+    const r = calculateOrderPrice(coldQty, squidQty);
+    return {
+      total: r.total,
+      shipping: r.shipping,
+      grand: r.grand,
+      steps: formatOrderSteps(r.buckets, mooQty, kwabeeQty, squidQty),
+    };
   }
 
   return {
@@ -303,6 +527,9 @@
     calculateMixedPrice,
     calculateOrderPrice,
     calculatePrice,
+    calculateOrderQuote,
+    formatOrderSteps,
+    formatShippingLine,
     formatBaht,
   };
 });

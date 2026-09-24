@@ -1,7 +1,14 @@
-// Verifies calculatePrice() against the 7 confirmed test cases, plus 2
-// real LINE OA bot transcripts (grand total AND exact steps wording).
+// Verifies calculatePrice() against the confirmed price anchors (grand
+// total, shipping, and — for the cases below that specify it — the exact
+// customer-readable `steps` text from docs/relay/STEPTEXT-PLAN.md section
+// 4.4), plus a full-range invariant sweep and formatShippingLine() checks.
 // Run with: node test/test-price-calculator.js
-const { calculatePrice } = require('../price-calculator.js');
+const {
+  calculatePrice,
+  calculateOrderPrice,
+  calculateOrderQuote,
+  formatShippingLine,
+} = require('../price-calculator.js');
 
 const cases = [
   { name: 'หมึกอย่างเดียว 2 กระปุก', qtys: { squidQty: 2, mooQty: 0, kwabeeQty: 0 }, grand: 419 },
@@ -12,53 +19,50 @@ const cases = [
   { name: 'คละ cold 4 + หมึก 1', qtys: { squidQty: 1, mooQty: 4, kwabeeQty: 0 }, grand: 789 },
   { name: 'คละ cold 6 + หมึก 3', qtys: { squidQty: 3, mooQty: 6, kwabeeQty: 0 }, grand: 1417 },
   {
+    // = 4.4 #5 (0 moo, 1 kwabee, 2 squid).
     name: 'LINE OA จริง: หมึก 2 แตงกวา 1',
     qtys: { squidQty: 2, mooQty: 0, kwabeeQty: 1 },
     grand: 629,
     shipping: 150,
     steps: [
-      'โปรสินค้ารวม 3 กระปุก = 379 บาท (ปกติ 447 บาท)',
-      'หมึกกังฟู 2 กระปุก (รวมในชุดคละ) = 100 บาท (คิดกระปุกละ 50 บาทเมื่อคละกับหมู/แตงกวา)',
+      '1) โปรหมู/แตงกวา [ส่งเย็น] 3 กระปุก 379 + หมึกคละ 2×50 = 479 บาท\n   กวาบี่กวาบอง 1 + หมึกกังฟู 2',
     ],
   },
   {
+    // = 4.4 #1 (2 moo, 4 kwabee, 3 squid).
     name: 'LINE OA จริง: หมู 2 แตงกวา 4 หมึก 3',
     qtys: { squidQty: 3, mooQty: 2, kwabeeQty: 4 },
     grand: 1417,
     shipping: 0,
     steps: [
-      'โปรฐานสินค้ารวม 5 กระปุก = 739 บาท (ปลดล็อกส่งฟรี)',
-      'เพิ่มอีก 1 ชุด (ชุดละ 3 กระปุก) = 379 บาท',
-      'เพิ่มอีก 1 กระปุกเดี่ยว = 149 บาท',
-      'หมึกกังฟู 3 กระปุก (รวมในชุดคละ) = 150 บาท (คิดกระปุกละ 50 บาทเมื่อคละกับหมู/แตงกวา)',
+      '1) โปรหมู/แตงกวา [ส่งเย็น] 5 กระปุก = 739 บาท (ส่งฟรี)\n   หมูหมัดฮุค 2 + กวาบี่กวาบอง 3',
+      '2) โปรหมู/แตงกวา [ส่งเย็น] 3 กระปุก 379 + หมึกคละ 2×50 = 479 บาท\n   กวาบี่กวาบอง 1 + หมึกกังฟู 2',
+      '3) หมู/แตงกวา ราคาปกติ 1 กระปุก 149 + หมึกคละ 1×50 = 199 บาท\n   หมึกกังฟู 1',
     ],
   },
   {
     // Merged (total=4 into cold table) would give 796 — but cold's own
     // 3-กระปุก promo (379) + squid full price (199) + one shipping (150)
     // = 728 is cheaper, so "separate" must win here.
-    name: 'คละ cold 3 + หมึก 1 (แยกตารางต้องถูกกว่า)',
+    name: 'คละ cold 3 (แตงกวา) + หมึก 1 (แยกตารางต้องถูกกว่า)',
     qtys: { squidQty: 1, mooQty: 0, kwabeeQty: 3 },
     grand: 728,
     shipping: 150,
     steps: [
-      'โปรหมู/แตงกวา 3 กระปุก = 379 บาท (ปกติ 447 บาท)',
-      'หมึกกังฟู 1 กระปุก = 199 บาท',
+      '1) โปรหมู/แตงกวา [ส่งเย็น] 3 กระปุก = 379 บาท (ปกติ 447 บาท)\n   กวาบี่กวาบอง 3',
+      '2) หมึกกังฟู ราคาปกติ 1 กระปุก = 199 บาท\n   หมึกกังฟู 1',
     ],
   },
   {
     // total=5 hits the cold table's real base-5 free-ship promo (739 vs
     // linear 745) — that must win even though separate (cold3's own
-    // 379-promo + squid2's own 369-promo = 748) computes lower. Real
-    // order that exposed this: squid2+moo1+kwabee2, screenshot showed the
-    // app wrongly outputting 748 before this promo-zone gate was added.
-    name: 'คละ cold 3 + หมึก 2 (โปรฐาน 5 ต้องชนะแม้แยกตารางถูกกว่า)',
+    // 379-promo + squid2's own 369-promo = 748) computes lower.
+    name: 'คละ cold 3 (หมู1+แตงกวา2) + หมึก 2 (โปรฐาน 5 ต้องชนะแม้แยกตารางถูกกว่า)',
     qtys: { squidQty: 2, mooQty: 1, kwabeeQty: 2 },
     grand: 839,
     shipping: 0,
     steps: [
-      'โปรฐานสินค้ารวม 5 กระปุก = 739 บาท (ปลดล็อกส่งฟรี)',
-      'หมึกกังฟู 2 กระปุก (รวมในชุดคละ) = 100 บาท (คิดกระปุกละ 50 บาทเมื่อคละกับหมู/แตงกวา)',
+      '1) โปรหมู/แตงกวา [ส่งเย็น] 5 กระปุก 739 + หมึกคละ 2×50 = 839 บาท (ส่งฟรี)\n   หมูหมัดฮุค 1 + กวาบี่กวาบอง 2 + หมึกกังฟู 2',
     ],
   },
   {
@@ -68,8 +72,8 @@ const cases = [
     qtys: { squidQty: 6, mooQty: 0, kwabeeQty: 0 },
     grand: 1144,
     steps: [
-      'โปรฐานหมึกกังฟู 3 กระปุก = 597 บาท (ปลดล็อกส่งฟรี)',
-      'เพิ่มอีก 1 ชุด (ชุดละ 3 กระปุก) = 547 บาท',
+      '1) โปรหมึกกังฟู [ส่งปกติ] 3 กระปุก = 597 บาท (ส่งฟรี)\n   หมึกกังฟู 3',
+      '2) โปรหมึกกังฟู [ส่งปกติ] 3 กระปุก ชุดที่ 2 = 547 บาท (ไม่คิดค่าส่งซ้ำ)\n   หมึกกังฟู 3',
     ],
   },
   {
@@ -85,22 +89,21 @@ const cases = [
     qtys: { squidQty: 0, mooQty: 10, kwabeeQty: 0 },
     grand: 1322,
     steps: [
-      'โปรฐานหมู/แตงกวา 5 กระปุก = 739 บาท (ปลดล็อกส่งฟรี)',
-      'เพิ่มอีก 1 ชุดฐาน (ชุดละ 5 กระปุก) = 583 บาท',
+      '1) โปรหมู/แตงกวา [ส่งเย็น] 5 กระปุก = 739 บาท (ส่งฟรี)\n   หมูหมัดฮุค 5',
+      '2) โปรหมู/แตงกวา [ส่งเย็น] 5 กระปุก ชุดที่ 2 = 583 บาท (ไม่คิดค่าส่งซ้ำ)\n   หมูหมัดฮุค 5',
     ],
   },
   {
     // Candidate B: cold(2) ≤ 5 borrows 3 squid to complete the base, the
     // remaining 2 squid are genuinely pure excess and earn their own pair
     // discount (369) — cheaper than candidate A's flat +50/unit (1,287).
-    name: 'คละ cold 2 + หมึก 5 (หมึกส่วนเกินล้วนๆ ต้องกินโปรคู่ของตัวเอง)',
+    name: 'คละ cold 2 (แตงกวา) + หมึก 5 (หมึกส่วนเกินล้วนๆ ต้องกินโปรคู่ของตัวเอง)',
     qtys: { squidQty: 5, mooQty: 0, kwabeeQty: 2 },
     grand: 1258,
     shipping: 0,
     steps: [
-      'โปรฐานคละสินค้า 5 กระปุก = 739 บาท (ปลดล็อกส่งฟรี)',
-      'หมึกกังฟู 3 กระปุก (ใช้เติมฐาน) = 150 บาท (คิดกระปุกละ 50 บาทเมื่อคละกับหมู/แตงกวา)',
-      'หมึกกังฟูส่วนเกิน: เพิ่มอีก 1 คู่ (คู่ละ 2 กระปุก) = 369 บาท',
+      '1) โปรหมู/แตงกวา [ส่งเย็น] 5 กระปุก 739 + หมึกคละ 3×50 = 889 บาท (ส่งฟรี)\n   กวาบี่กวาบอง 2 + หมึกกังฟู 3',
+      '2) โปรหมึกกังฟู [ส่งปกติ] 2 กระปุก = 369 บาท\n   หมึกกังฟู 2',
     ],
   },
   {
@@ -114,10 +117,94 @@ const cases = [
     qtys: { squidQty: 3, mooQty: 5, kwabeeQty: 0 },
     grand: 1268,
   },
+
+  // --- the remaining 8 expected outputs from STEPTEXT-PLAN.md section 4.4 ---
+  {
+    name: '4.4 #2: squid 2',
+    qtys: { squidQty: 2, mooQty: 0, kwabeeQty: 0 },
+    grand: 419,
+    shipping: 50,
+    steps: [
+      '1) โปรหมึกกังฟู [ส่งปกติ] 2 กระปุก = 369 บาท (ปกติ 398 บาท)\n   หมึกกังฟู 2',
+    ],
+  },
+  {
+    name: '4.4 #3: squid 6',
+    qtys: { squidQty: 6, mooQty: 0, kwabeeQty: 0 },
+    grand: 1144,
+    shipping: 0,
+    steps: [
+      '1) โปรหมึกกังฟู [ส่งปกติ] 3 กระปุก = 597 บาท (ส่งฟรี)\n   หมึกกังฟู 3',
+      '2) โปรหมึกกังฟู [ส่งปกติ] 3 กระปุก ชุดที่ 2 = 547 บาท (ไม่คิดค่าส่งซ้ำ)\n   หมึกกังฟู 3',
+    ],
+  },
+  {
+    name: '4.4 #4: moo 4 + kwabee 6',
+    qtys: { squidQty: 0, mooQty: 4, kwabeeQty: 6 },
+    grand: 1322,
+    shipping: 0,
+    steps: [
+      '1) โปรหมู/แตงกวา [ส่งเย็น] 5 กระปุก = 739 บาท (ส่งฟรี)\n   หมูหมัดฮุค 4 + กวาบี่กวาบอง 1',
+      '2) โปรหมู/แตงกวา [ส่งเย็น] 5 กระปุก ชุดที่ 2 = 583 บาท (ไม่คิดค่าส่งซ้ำ)\n   กวาบี่กวาบอง 5',
+    ],
+  },
+  {
+    name: '4.4 #6: moo 3 + squid 1',
+    qtys: { squidQty: 1, mooQty: 3, kwabeeQty: 0 },
+    grand: 728,
+    shipping: 150,
+    steps: [
+      '1) โปรหมู/แตงกวา [ส่งเย็น] 3 กระปุก = 379 บาท (ปกติ 447 บาท)\n   หมูหมัดฮุค 3',
+      '2) หมึกกังฟู ราคาปกติ 1 กระปุก = 199 บาท\n   หมึกกังฟู 1',
+    ],
+  },
+  {
+    name: '4.4 #7: moo 2 + squid 5',
+    qtys: { squidQty: 5, mooQty: 2, kwabeeQty: 0 },
+    grand: 1258,
+    shipping: 0,
+    steps: [
+      '1) โปรหมู/แตงกวา [ส่งเย็น] 5 กระปุก 739 + หมึกคละ 3×50 = 889 บาท (ส่งฟรี)\n   หมูหมัดฮุค 2 + หมึกกังฟู 3',
+      '2) โปรหมึกกังฟู [ส่งปกติ] 2 กระปุก = 369 บาท\n   หมึกกังฟู 2',
+    ],
+  },
+  {
+    name: '4.4 #8: moo 1 + kwabee 1',
+    qtys: { squidQty: 0, mooQty: 1, kwabeeQty: 1 },
+    grand: 448,
+    shipping: 150,
+    steps: [
+      '1) หมู/แตงกวา ราคาปกติ 2 กระปุก = 298 บาท\n   หมูหมัดฮุค 1 + กวาบี่กวาบอง 1',
+    ],
+  },
+  {
+    name: '4.4 #9: squid 15',
+    qtys: { squidQty: 15, mooQty: 0, kwabeeQty: 0 },
+    grand: 2785,
+    shipping: 0,
+    steps: [
+      '1) โปรหมึกกังฟู [ส่งปกติ] 3 กระปุก = 597 บาท (ส่งฟรี)\n   หมึกกังฟู 3',
+      '2) โปรหมึกกังฟู [ส่งปกติ] 3 กระปุก ชุดที่ 2–5 = 4 × 547 = 2,188 บาท (ไม่คิดค่าส่งซ้ำ)\n   หมึกกังฟู 12',
+    ],
+  },
+  {
+    name: '4.4 #10: squid 10',
+    qtys: { squidQty: 10, mooQty: 0, kwabeeQty: 0 },
+    grand: 1882,
+    shipping: 0,
+    steps: [
+      '1) โปรหมึกกังฟู [ส่งปกติ] 3 กระปุก = 597 บาท (ส่งฟรี)\n   หมึกกังฟู 3',
+      '2) โปรหมึกกังฟู [ส่งปกติ] 3 กระปุก ชุดที่ 2 = 547 บาท (ไม่คิดค่าส่งซ้ำ)\n   หมึกกังฟู 3',
+      '3) โปรหมึกกังฟู [ส่งปกติ] 2 กระปุก × 2 ชุด = 738 บาท\n   หมึกกังฟู 4',
+    ],
+  },
 ];
 
+let totalChecks = 0;
 let failures = 0;
+
 for (const c of cases) {
+  totalChecks++;
   const result = calculatePrice(c.qtys);
   let pass = result.grand === c.grand;
   if (c.shipping !== undefined && result.shipping !== c.shipping) pass = false;
@@ -131,9 +218,78 @@ for (const c of cases) {
   }
 }
 
+// Sums the {price + surcharge} of every bucket in `buckets` after
+// allocating mooQty/kwabeeQty/squidQty units into them in the same order
+// formatOrderSteps() would — i.e. the sum of every group's T value, which
+// must always equal `total` (the surcharge is folded into the buckets,
+// never added or dropped).
+function sumBucketsWithSurcharge(buckets, mooQty, kwabeeQty, squidQty) {
+  const queue = [];
+  for (let i = 0; i < mooQty; i++) queue.push('moo');
+  for (let i = 0; i < kwabeeQty; i++) queue.push('kwabee');
+  for (let i = 0; i < squidQty; i++) queue.push('squid');
+
+  let consumed = 0;
+  let sum = 0;
+  for (const bucket of buckets) {
+    let squidCount = 0;
+    for (let i = 0; i < bucket.size; i++) {
+      if (queue[consumed] === 'squid') squidCount++;
+      consumed++;
+    }
+    const surcharge = bucket.family === 'cold' ? squidCount * 50 : 0;
+    sum += bucket.price + surcharge;
+  }
+  return sum;
+}
+
+// Full-range invariant sweep: calculateOrderQuote() must never throw, and
+// the buckets it's built from must always sum (price + surcharge) to the
+// same `total` calculateOrderPrice() reports.
+for (let moo = 0; moo <= 8; moo++) {
+  for (let kwabee = 0; kwabee <= 8; kwabee++) {
+    for (let squid = 0; squid <= 12; squid++) {
+      totalChecks++;
+      let pass = true;
+      let detail = '';
+      try {
+        calculateOrderQuote(moo, kwabee, squid);
+        const r = calculateOrderPrice(moo + kwabee, squid);
+        const computed = sumBucketsWithSurcharge(r.buckets, moo, kwabee, squid);
+        if (computed !== r.total) {
+          pass = false;
+          detail = `bucket sum ${computed} !== total ${r.total}`;
+        }
+      } catch (err) {
+        pass = false;
+        detail = 'threw: ' + err;
+      }
+      if (!pass) {
+        failures++;
+        console.log(`FAIL - sweep moo=${moo} kwabee=${kwabee} squid=${squid}: ${detail}`);
+      }
+    }
+  }
+}
+console.log(`Sweep done: moo 0..8 x kwabee 0..8 x squid 0..12 (${9 * 9 * 13} combinations checked).`);
+
+// formatShippingLine() checks.
+const shippingChecks = [
+  { shipping: 150, want: 'ค่าจัดส่ง (ส่งเย็น) = 150 บาท' },
+  { shipping: 50, want: 'ค่าจัดส่ง (ส่งปกติ) = 50 บาท' },
+  { shipping: 0, want: 'ค่าจัดส่ง = ฟรี 🎉' },
+];
+for (const c of shippingChecks) {
+  totalChecks++;
+  const got = formatShippingLine(c.shipping);
+  const pass = got === c.want;
+  if (!pass) failures++;
+  console.log(`${pass ? 'PASS' : 'FAIL'} - formatShippingLine(${c.shipping}): expected ${JSON.stringify(c.want)}, got ${JSON.stringify(got)}`);
+}
+
 if (failures > 0) {
   console.log(`\n${failures} test(s) failed.`);
   process.exit(1);
 } else {
-  console.log(`\nAll ${cases.length} test cases passed.`);
+  console.log(`\nAll ${totalChecks} test cases passed.`);
 }

@@ -297,13 +297,9 @@
     lines.push('');
     lines.push('รายละเอียดราคา:');
     for (const step of result.steps) {
-      lines.push(`- ${step}`);
+      lines.push(step);
     }
-    const shippingLine =
-      result.shipping === 0
-        ? 'ค่าจัดส่ง = ฟรี 🎉'
-        : `ค่าจัดส่ง = ${fmt(result.shipping)} บาท`;
-    lines.push(`- ${shippingLine}`);
+    lines.push('- ' + window.PriceCalculator.formatShippingLine(result.shipping));
     lines.push('');
     lines.push(`ยอดชำระทั้งหมด: ${fmt(result.grand)} บาท`);
     lines.push('');
@@ -339,7 +335,7 @@
       shippingText.textContent = 'ฟรี 🎉';
       shippingText.classList.add('free');
     } else {
-      shippingText.textContent = `${fmt(result.shipping)} บาท`;
+      shippingText.textContent = `${fmt(result.shipping)} บาท (${result.shipping === 150 ? 'ส่งเย็น' : 'ส่งปกติ'})`;
       shippingText.classList.remove('free');
     }
 

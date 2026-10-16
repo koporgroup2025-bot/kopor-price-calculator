@@ -79,10 +79,12 @@
   // confirmed by Bank as 739-156=583, i.e. the repeat also forgoes the
   // small product discount, not just the shipping value).
   const SQUID_BLOCKS = [
+    { size: 5, value: 889, label: 'ชุดใหญ่ (ชุดละ 5 กระปุก)' }, // repeat-base block: 939-50
     { size: 3, value: 547, label: 'ชุด (ชุดละ 3 กระปุก)' }, // repeat-base block: 597-50
     { size: 2, value: 369, label: 'คู่ (คู่ละ 2 กระปุก)' },
   ];
   const COLD_BLOCKS = [
+    { size: 7, value: 829, label: 'ชุดใหญ่ (ชุดละ 7 กระปุก)' }, // repeat-base block: 979-150
     { size: 5, value: 583, label: 'ชุดฐาน (ชุดละ 5 กระปุก)' }, // repeat-base block: 739-156
     { size: 3, value: 379, label: 'ชุด (ชุดละ 3 กระปุก)' },
   ];
@@ -133,6 +135,10 @@
   function squidTailBuckets(R) {
     const combo = bestBlockCombo(R, SQUID_BLOCKS, 199);
     const buckets = [];
+    const repeat5Count = combo.counts[5] || 0;
+    for (let i = 0; i < repeat5Count; i++) {
+      buckets.push({ family: 'squid', kind: 'repeat', size: 5, price: 889 });
+    }
     const repeatCount = combo.counts[3] || 0;
     for (let i = 0; i < repeatCount; i++) {
       buckets.push({ family: 'squid', kind: 'repeat', size: 3, price: 547 });
@@ -149,12 +155,17 @@
 
   /**
    * Same idea as squidTailBuckets(), for cold's own block table: one
-   * `repeat` bucket (size 5, 583) per 5-block, then one `block` bucket
-   * (size 3, 379) per 3-block, then one `plain` bucket for any leftover.
+   * `repeat` bucket (size 7, 829) per 7-block, then one `repeat` bucket
+   * (size 5, 583) per 5-block, then one `block` bucket (size 3, 379)
+   * per 3-block, then one `plain` bucket for any leftover.
    */
   function coldTailBuckets(R) {
     const combo = bestBlockCombo(R, COLD_BLOCKS, 149);
     const buckets = [];
+    const repeat7Count = combo.counts[7] || 0;
+    for (let i = 0; i < repeat7Count; i++) {
+      buckets.push({ family: 'cold', kind: 'repeat', size: 7, price: 829 });
+    }
     const repeatCount = combo.counts[5] || 0;
     for (let i = 0; i < repeatCount; i++) {
       buckets.push({ family: 'cold', kind: 'repeat', size: 5, price: 583 });
@@ -170,10 +181,9 @@
   }
 
   /**
-   * หมึกกังฟูอย่างเดียว. Base promo unlocks at qty 3 (597 บาท, free
-   * shipping); past that, the cheapest combination of pairs (369/2 units)
-   * and repeat-base blocks (547/3 units) is used, with any leftover
-   * single at 199.
+   * หมึกกังฟูอย่างเดียว. Base promo unlocks at qty 3 (597 บาท, free shipping)
+   * and qty 5 (939 บาท, free shipping); past that, the cheapest combination
+   * of blocks and repeat-base blocks is used, with any leftover single at 199.
    * @return {{total:number, shipping:number, grand:number, buckets:Array}}
    */
   function calculateSquidPrice(qty) {
@@ -186,21 +196,32 @@
     if (qty === 2) {
       return { total: 369, shipping: 50, grand: 419, buckets: [{ family: 'squid', kind: 'intro', size: 2, price: 369 }] };
     }
-    if (qty === 3) {
-      return { total: 597, shipping: 0, grand: 597, buckets: [{ family: 'squid', kind: 'base', size: 3, price: 597 }] };
+    if (qty === 3 || qty === 4) {
+      const tail = squidTailBuckets(qty - 3);
+      const buckets = [{ family: 'squid', kind: 'base', size: 3, price: 597 }].concat(tail.buckets);
+      const total = 597 + tail.cost;
+      return { total, shipping: 0, grand: total, buckets };
     }
 
-    const tail = squidTailBuckets(qty - 3);
-    const buckets = [{ family: 'squid', kind: 'base', size: 3, price: 597 }].concat(tail.buckets);
-    const total = 597 + tail.cost;
-    return { total, shipping: 0, grand: total, buckets };
+    const tail5 = squidTailBuckets(qty - 5);
+    const total5 = 939 + tail5.cost;
+    const buckets5 = [{ family: 'squid', kind: 'base', size: 5, price: 939 }].concat(tail5.buckets);
+
+    const tail3 = squidTailBuckets(qty - 3);
+    const total3 = 597 + tail3.cost;
+    const buckets3 = [{ family: 'squid', kind: 'base', size: 3, price: 597 }].concat(tail3.buckets);
+
+    if (total5 <= total3) {
+      return { total: total5, shipping: 0, grand: total5, buckets: buckets5 };
+    }
+    return { total: total3, shipping: 0, grand: total3, buckets: buckets3 };
   }
 
   /**
    * หมู/แตงกวา รวมกัน (คละกันเองได้อิสระ). Base promo unlocks at qty 5
-   * (739 บาท, free shipping); past that, the cheapest combination of sets
-   * (379/3 units) and repeat-base blocks (583/5 units) is used, with any
-   * leftover single(s) at 149.
+   * (739 บาท, free shipping) and qty 7 (979 บาท, free shipping); past that,
+   * the cheapest combination of blocks and repeat-base blocks is used, with
+   * any leftover single(s) at 149.
    * @return {{total:number, shipping:number, grand:number, buckets:Array}}
    */
   function calculateColdPrice(qty) {
@@ -219,14 +240,25 @@
     if (qty === 4) {
       return { total: 596, shipping: 150, grand: 746, buckets: [{ family: 'cold', kind: 'plain', size: 4, price: 596 }] };
     }
-    if (qty === 5) {
-      return { total: 739, shipping: 0, grand: 739, buckets: [{ family: 'cold', kind: 'base', size: 5, price: 739 }] };
+    if (qty === 5 || qty === 6) {
+      const tail = coldTailBuckets(qty - 5);
+      const buckets = [{ family: 'cold', kind: 'base', size: 5, price: 739 }].concat(tail.buckets);
+      const total = 739 + tail.cost;
+      return { total, shipping: 0, grand: total, buckets };
     }
 
-    const tail = coldTailBuckets(qty - 5);
-    const buckets = [{ family: 'cold', kind: 'base', size: 5, price: 739 }].concat(tail.buckets);
-    const total = 739 + tail.cost;
-    return { total, shipping: 0, grand: total, buckets };
+    const tail7 = coldTailBuckets(qty - 7);
+    const total7 = 979 + tail7.cost;
+    const buckets7 = [{ family: 'cold', kind: 'base', size: 7, price: 979 }].concat(tail7.buckets);
+
+    const tail5 = coldTailBuckets(qty - 5);
+    const total5 = 739 + tail5.cost;
+    const buckets5 = [{ family: 'cold', kind: 'base', size: 5, price: 739 }].concat(tail5.buckets);
+
+    if (total7 <= total5) {
+      return { total: total7, shipping: 0, grand: total7, buckets: buckets7 };
+    }
+    return { total: total5, shipping: 0, grand: total5, buckets: buckets5 };
   }
 
   /**

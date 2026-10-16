@@ -127,7 +127,7 @@
     },
     {
       id: 'promo', legacyKey: 'msg-promo', title: 'โปรโมชั่น (2 สินค้า)',
-      text: '🥒🥒🆚🐷🐷\nPromotion : กวาบี่กวาบอง/หมูหมัดฮุค\n🔸 **3 กระปุก 379 บาท**\n(ปกติ 447 บาท)\n💰 ประหยัดทันที 68 บาท\n\n🔥 **5 กระปุก 739 บาท\nส่งฟรีทั่วประเทศ**\n(ปกติ 895 บาท)\n💰 ประหยัดรวม 156 บาท\nไม่มีค่าส่งอีกต่อไป\n\n===============\n🦑🦑🦑🦑🦑\nPromotion : หมึกกังฟู\n🔸 **2 กระปุก 369 บาท**\n(ปกติ 398 บาท)\n💰 ประหยัดทันที 29 บาท\n\n🔥 **3 กระปุก 597 บาท\nส่งฟรีทั่วประเทศ**\n(ปกติ 647 บาท)\n💰 ประหยัดรวม 50 บาท\nไม่มีค่าส่งอีกต่อไป\n\n🎉Promotion ข้างต้นสามารถคละได้ แต่จะยึดราคาเป็นโปรของแตงกวาเลยครับ แต่จะ +50 บาทในทุกๆจำนวนหมึกที่คละเข้าไปแทนครับ',
+      text: '🥒🥒🆚🐷🐷\nPromotion : กวาบี่กวาบอง/หมูหมัดฮุค\n🔸 **3 กระปุก 379 บาท**\n(ปกติ 447 บาท)\n💰 ประหยัดทันที 68 บาท\n\n🔥 **5 กระปุก 739 บาท\nส่งฟรีทั่วประเทศ**\n(ปกติ 895 บาท)\n💰 ประหยัดรวม 156 บาท\nไม่มีค่าส่งอีกต่อไป\n\n🔥 **7 กระปุก 979 บาท\nส่งฟรีทั่วประเทศ**\n(ปกติ 1,193 บาท)\n💰 ประหยัดรวม 214 บาท\nไม่มีค่าส่งอีกต่อไป\n\n===============\n🦑🦑🦑🦑🦑\nPromotion : หมึกกังฟู\n🔸 **2 กระปุก 369 บาท**\n(ปกติ 398 บาท)\n💰 ประหยัดทันที 29 บาท\n\n🔥 **3 กระปุก 597 บาท\nส่งฟรีทั่วประเทศ**\n(ปกติ 647 บาท)\n💰 ประหยัดรวม 50 บาท\nไม่มีค่าส่งอีกต่อไป\n\n🔥 **5 กระปุก 939 บาท\nส่งฟรีทั่วประเทศ**\n(ปกติ 1,045 บาท)\n💰 ประหยัดรวม 106 บาท\nไม่มีค่าส่งอีกต่อไป\n\n🎉Promotion ข้างต้นสามารถคละได้ แต่จะยึดราคาเป็นโปรของแตงกวาเลยครับ แต่จะ +50 บาทในทุกๆจำนวนหมึกที่คละเข้าไปแทนครับ',
     },
     {
       id: 'cookMoo', legacyKey: 'msg-cook-moo', title: 'วิธีทำหมู',
@@ -140,20 +140,34 @@
   ];
 
   function loadMessageSets() {
+    let result = null;
     const saved = localStorage.getItem(MESSAGE_SETS_KEY);
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) return parsed;
+        if (Array.isArray(parsed)) result = parsed;
       } catch (err) {
         // fall through to defaults below on corrupt data
       }
     }
-    // First run: carry over any edits saved under the old per-box keys.
-    return DEFAULT_MESSAGE_SETS.map((m) => {
-      const legacy = m.legacyKey ? localStorage.getItem('kopor.msg.' + m.legacyKey) : null;
-      return { id: m.id, title: m.title, text: legacy !== null ? legacy : m.text };
-    });
+    if (!result) {
+      // First run: carry over any edits saved under the old per-box keys.
+      result = DEFAULT_MESSAGE_SETS.map((m) => {
+        const legacy = m.legacyKey ? localStorage.getItem('kopor.msg.' + m.legacyKey) : null;
+        return { id: m.id, title: m.title, text: legacy !== null ? legacy : m.text };
+      });
+    }
+
+    // Check if 'promo' entry lacks '979 บาท' or '939 บาท' (legacy default promo text)
+    const defaultPromo = DEFAULT_MESSAGE_SETS.find((m) => m.id === 'promo');
+    if (defaultPromo) {
+      const promoItem = result.find((m) => m.id === 'promo');
+      if (promoItem && (!promoItem.text.includes('979 บาท') || !promoItem.text.includes('939 บาท'))) {
+        promoItem.text = defaultPromo.text;
+      }
+    }
+
+    return result;
   }
 
   let messageSets = loadMessageSets();
@@ -163,8 +177,37 @@
   }
   saveMessageSets(); // normalize onto the new storage key right away
 
+  let isMessagesUnlocked = false;
+  const toggleEditMessagesBtn = document.getElementById('toggleEditMessagesBtn');
+  const messagesHint = document.getElementById('messagesHint');
   const messagesList = document.getElementById('messagesList');
   const addMessageBtn = document.getElementById('addMessageBtn');
+
+  if (toggleEditMessagesBtn) {
+    toggleEditMessagesBtn.addEventListener('click', () => {
+      if (isMessagesUnlocked) {
+        // Currently unlocked -> save and lock
+        saveMessageSets();
+        isMessagesUnlocked = false;
+        toggleEditMessagesBtn.textContent = '✏️ แก้ไขชุดข้อความ';
+        toggleEditMessagesBtn.classList.remove('unlocked');
+        if (messagesHint) {
+          messagesHint.textContent = 'ล็อกอยู่เพื่อกันกดผิด — กด "✏️ แก้ไขชุดข้อความ" หากต้องการแก้ เลื่อนลำดับ หรือเพิ่ม/ลบ';
+        }
+        if (addMessageBtn) addMessageBtn.hidden = true;
+      } else {
+        // Currently locked -> unlock
+        isMessagesUnlocked = true;
+        toggleEditMessagesBtn.textContent = '🔒 บันทึกและล็อก';
+        toggleEditMessagesBtn.classList.add('unlocked');
+        if (messagesHint) {
+          messagesHint.textContent = 'โหมดแก้ไข: แก้ชื่อ/ข้อความ กด ▲▼ เลื่อนลำดับ หรือเพิ่ม/ลบ แล้วกด "🔒 บันทึกและล็อก"';
+        }
+        if (addMessageBtn) addMessageBtn.hidden = false;
+      }
+      renderMessageSets();
+    });
+  }
 
   function renderMessageSets() {
     messagesList.innerHTML = '';
@@ -183,10 +226,47 @@
       titleInput.type = 'text';
       titleInput.className = 'message-title';
       titleInput.value = set.title;
+      titleInput.readOnly = !isMessagesUnlocked;
       titleInput.setAttribute('aria-label', 'ชื่อชุดข้อความ');
       titleInput.addEventListener('input', () => {
         set.title = titleInput.value;
         saveMessageSets();
+      });
+
+      const upBtn = document.createElement('button');
+      upBtn.type = 'button';
+      upBtn.className = 'msg-move-btn';
+      upBtn.dataset.dir = 'up';
+      upBtn.setAttribute('aria-label', 'เลื่อนขึ้น');
+      upBtn.textContent = '▲';
+      upBtn.hidden = !isMessagesUnlocked;
+      upBtn.disabled = index === 0;
+      upBtn.addEventListener('click', () => {
+        if (index > 0) {
+          const temp = messageSets[index];
+          messageSets[index] = messageSets[index - 1];
+          messageSets[index - 1] = temp;
+          saveMessageSets();
+          renderMessageSets();
+        }
+      });
+
+      const downBtn = document.createElement('button');
+      downBtn.type = 'button';
+      downBtn.className = 'msg-move-btn';
+      downBtn.dataset.dir = 'down';
+      downBtn.setAttribute('aria-label', 'เลื่อนลง');
+      downBtn.textContent = '▼';
+      downBtn.hidden = !isMessagesUnlocked;
+      downBtn.disabled = index === messageSets.length - 1;
+      downBtn.addEventListener('click', () => {
+        if (index < messageSets.length - 1) {
+          const temp = messageSets[index];
+          messageSets[index] = messageSets[index + 1];
+          messageSets[index + 1] = temp;
+          saveMessageSets();
+          renderMessageSets();
+        }
       });
 
       const deleteBtn = document.createElement('button');
@@ -194,6 +274,7 @@
       deleteBtn.className = 'msg-delete-btn';
       deleteBtn.setAttribute('aria-label', 'ลบชุดข้อความนี้');
       deleteBtn.textContent = '🗑';
+      deleteBtn.hidden = !isMessagesUnlocked;
       deleteBtn.addEventListener('click', () => {
         if (window.confirm('ลบชุดข้อความ "' + (set.title || 'ไม่มีชื่อ') + '" ใช่ไหม?')) {
           messageSets = messageSets.filter((m) => m !== set);
@@ -204,12 +285,15 @@
 
       header.appendChild(badge);
       header.appendChild(titleInput);
+      header.appendChild(upBtn);
+      header.appendChild(downBtn);
       header.appendChild(deleteBtn);
 
       const textarea = document.createElement('textarea');
       textarea.className = 'message-text';
       textarea.rows = 6;
       textarea.value = set.text;
+      textarea.readOnly = !isMessagesUnlocked;
       textarea.addEventListener('input', () => {
         set.text = textarea.value;
         saveMessageSets();

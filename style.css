@@ -91,6 +91,55 @@ main {
   display: none;
 }
 
+.messages-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  background: var(--card-bg);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 0.75rem 1rem;
+}
+
+.messages-toolbar .messages-hint {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  text-align: left;
+  line-height: 1.4;
+  flex: 1;
+}
+
+.msg-lock-btn {
+  flex-shrink: 0;
+  padding: 0.5rem 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.msg-lock-btn:active {
+  background: var(--border);
+}
+
+.msg-lock-btn.unlocked {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+}
+
+.msg-lock-btn.unlocked:active {
+  background: var(--brand-dark);
+}
+
 .messages-hint {
   margin: 0;
   font-size: 0.8rem;
@@ -145,10 +194,59 @@ main {
   font-family: inherit;
 }
 
+.message-title:not([readonly]) {
+  border: 1px dashed var(--border);
+  background: var(--bg);
+}
+
+.message-title[readonly] {
+  border-color: transparent;
+  background: transparent;
+  cursor: default;
+}
+
 .message-title:focus {
   border-color: var(--border);
   background: var(--bg);
   outline: none;
+}
+
+.message-title[readonly]:focus {
+  border-color: transparent;
+  background: transparent;
+  outline: none;
+}
+
+.msg-move-btn {
+  flex-shrink: 0;
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 0.8rem;
+  cursor: pointer;
+  touch-action: manipulation;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s ease;
+}
+
+.msg-move-btn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.msg-move-btn:not(:disabled):active {
+  background: var(--border);
+}
+
+.msg-move-btn[hidden],
+.msg-delete-btn[hidden],
+.add-message-btn[hidden] {
+  display: none !important;
 }
 
 .msg-delete-btn {
@@ -193,6 +291,16 @@ main {
   font-size: 0.85rem;
   line-height: 1.5;
   resize: vertical;
+}
+
+.message-text[readonly] {
+  background: var(--bg);
+  border-color: transparent;
+  cursor: default;
+}
+
+.message-text[readonly]:focus {
+  outline: none;
 }
 
 .msg-copy-btn {

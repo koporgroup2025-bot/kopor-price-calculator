@@ -6,6 +6,23 @@
 (function () {
   'use strict';
 
+  function safeGetStorage(key) {
+    try {
+      return localStorage.getItem(key);
+    } catch (err) {
+      return null;
+    }
+  }
+
+  function safeSetStorage(key, value) {
+    try {
+      localStorage.setItem(key, value);
+      return true;
+    } catch (err) {
+      return false;
+    }
+  }
+
   // Soft access gate: keeps casual passersby out, NOT real security —
   // this is a static site, so anyone determined to look can read this
   // value straight out of the page source. Deliberately synchronous and
@@ -72,27 +89,48 @@
   async function copyToClipboard(text) {
     try {
       await navigator.clipboard.writeText(text);
+      return true;
     } catch (err) {
       // Fallback for browsers/contexts without Clipboard API permission
       const textarea = document.createElement('textarea');
       textarea.value = text;
+      textarea.readOnly = true;
       textarea.style.position = 'fixed';
       textarea.style.opacity = '0';
       document.body.appendChild(textarea);
-      textarea.select();
-      document.execCommand('copy');
-      document.body.removeChild(textarea);
+      try {
+        textarea.focus();
+        textarea.select();
+        textarea.setSelectionRange(0, text.length);
+        const ok = document.execCommand('copy');
+        return Boolean(ok);
+      } catch (fallbackErr) {
+        return false;
+      } finally {
+        document.body.removeChild(textarea);
+      }
     }
   }
 
-  function flashCopied(btn, defaultLabel) {
-    btn.textContent = 'ก้อปแล้ว ✓';
-    btn.classList.add('copied');
+  function flashCopied(btn, defaultLabel, ok = true) {
     clearTimeout(btn._copyResetTimer);
-    btn._copyResetTimer = setTimeout(() => {
-      btn.textContent = defaultLabel;
+    if (ok) {
+      btn.textContent = 'ก้อปแล้ว ✓';
+      btn.classList.add('copied');
+      btn.classList.remove('copy-failed');
+      btn._copyResetTimer = setTimeout(() => {
+        btn.textContent = defaultLabel;
+        btn.classList.remove('copied');
+      }, 1800);
+    } else {
+      btn.textContent = 'คัดลอกไม่สำเร็จ กรุณาคัดลอกเอง';
+      btn.classList.add('copy-failed');
       btn.classList.remove('copied');
-    }, 1800);
+      btn._copyResetTimer = setTimeout(() => {
+        btn.textContent = defaultLabel;
+        btn.classList.remove('copy-failed');
+      }, 2500);
+    }
   }
 
   // Canned reply messages: stored as one editable list (title + text per
@@ -100,6 +138,7 @@
   // count being fixed in the HTML. `legacyKey` lets a first-time migration
   // pick up any edits already saved under the old per-box storage scheme.
   const MESSAGE_SETS_KEY = 'kopor.messageSets';
+  const PROMO_MIGRATED_KEY = 'kopor.promoMigratedV15';
   const DEFAULT_MESSAGE_SETS = [
     {
       id: 'tracking', legacyKey: 'msg-tracking', title: 'แจ้ง Tracking',
@@ -141,7 +180,7 @@
 
   function loadMessageSets() {
     let result = null;
-    const saved = localStorage.getItem(MESSAGE_SETS_KEY);
+    const saved = safeGetStorage(MESSAGE_SETS_KEY);
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
@@ -153,18 +192,21 @@
     if (!result) {
       // First run: carry over any edits saved under the old per-box keys.
       result = DEFAULT_MESSAGE_SETS.map((m) => {
-        const legacy = m.legacyKey ? localStorage.getItem('kopor.msg.' + m.legacyKey) : null;
+        const legacy = m.legacyKey ? safeGetStorage('kopor.msg.' + m.legacyKey) : null;
         return { id: m.id, title: m.title, text: legacy !== null ? legacy : m.text };
       });
     }
 
-    // Check if 'promo' entry lacks '979 บาท' or '939 บาท' (legacy default promo text)
-    const defaultPromo = DEFAULT_MESSAGE_SETS.find((m) => m.id === 'promo');
-    if (defaultPromo) {
-      const promoItem = result.find((m) => m.id === 'promo');
-      if (promoItem && (!promoItem.text.includes('979 บาท') || !promoItem.text.includes('939 บาท'))) {
-        promoItem.text = defaultPromo.text;
+    // One-time migration for legacy 'promo' text so future user edits are never overwritten
+    if (!safeGetStorage(PROMO_MIGRATED_KEY)) {
+      const defaultPromo = DEFAULT_MESSAGE_SETS.find((m) => m.id === 'promo');
+      if (defaultPromo) {
+        const promoItem = result.find((m) => m.id === 'promo');
+        if (promoItem && (!promoItem.text.includes('979 บาท') || !promoItem.text.includes('939 บาท'))) {
+          promoItem.text = defaultPromo.text;
+        }
       }
+      safeSetStorage(PROMO_MIGRATED_KEY, '1');
     }
 
     return result;
@@ -173,7 +215,7 @@
   let messageSets = loadMessageSets();
 
   function saveMessageSets() {
-    localStorage.setItem(MESSAGE_SETS_KEY, JSON.stringify(messageSets));
+    safeSetStorage(MESSAGE_SETS_KEY, JSON.stringify(messageSets));
   }
   saveMessageSets(); // normalize onto the new storage key right away
 
@@ -201,7 +243,7 @@
         toggleEditMessagesBtn.textContent = '🔒 บันทึกและล็อก';
         toggleEditMessagesBtn.classList.add('unlocked');
         if (messagesHint) {
-          messagesHint.textContent = 'โหมดแก้ไข: แก้ชื่อ/ข้อความ กด ▲▼ เลื่อนลำดับ หรือเพิ่ม/ลบ แล้วกด "🔒 บันทึกและล็อก"';
+          messagesHint.textContent = 'โหมดแก้ไข (บันทึกอัตโนมัติทันที): แก้ชื่อ/ข้อความ กด ▲▼ เลื่อนลำดับ หรือเพิ่ม/ลบ แล้วกด "🔒 บันทึกและล็อก"';
         }
         if (addMessageBtn) addMessageBtn.hidden = false;
       }
@@ -211,6 +253,35 @@
 
   function renderMessageSets() {
     messagesList.innerHTML = '';
+    if (messageSets.length === 0) {
+      const emptyBox = document.createElement('div');
+      emptyBox.className = 'messages-empty';
+
+      const emptyText = document.createElement('p');
+      emptyText.textContent = 'ยังไม่มีชุดข้อความ';
+
+      const restoreBtn = document.createElement('button');
+      restoreBtn.type = 'button';
+      restoreBtn.className = 'restore-defaults-btn';
+      restoreBtn.textContent = 'คืนค่าชุดข้อความเริ่มต้น (9 ชุด)';
+      restoreBtn.addEventListener('click', () => {
+        if (window.confirm('คืนค่าชุดข้อความเริ่มต้นทั้ง 9 ชุดใช่ไหม?')) {
+          messageSets = DEFAULT_MESSAGE_SETS.map((m) => ({
+            id: m.id,
+            title: m.title,
+            text: m.text,
+          }));
+          saveMessageSets();
+          renderMessageSets();
+        }
+      });
+
+      emptyBox.appendChild(emptyText);
+      emptyBox.appendChild(restoreBtn);
+      messagesList.appendChild(emptyBox);
+      return;
+    }
+
     messageSets.forEach((set, index) => {
       const section = document.createElement('section');
       section.className = 'message-set';
@@ -232,6 +303,13 @@
         set.title = titleInput.value;
         saveMessageSets();
       });
+
+      header.appendChild(badge);
+      header.appendChild(titleInput);
+
+      const editActions = document.createElement('div');
+      editActions.className = 'msg-edit-actions';
+      editActions.hidden = !isMessagesUnlocked;
 
       const upBtn = document.createElement('button');
       upBtn.type = 'button';
@@ -283,11 +361,9 @@
         }
       });
 
-      header.appendChild(badge);
-      header.appendChild(titleInput);
-      header.appendChild(upBtn);
-      header.appendChild(downBtn);
-      header.appendChild(deleteBtn);
+      editActions.appendChild(upBtn);
+      editActions.appendChild(downBtn);
+      editActions.appendChild(deleteBtn);
 
       const textarea = document.createElement('textarea');
       textarea.className = 'message-text';
@@ -304,11 +380,12 @@
       copyMsgBtn.className = 'msg-copy-btn';
       copyMsgBtn.textContent = 'คัดลอก';
       copyMsgBtn.addEventListener('click', async () => {
-        await copyToClipboard(textarea.value);
-        flashCopied(copyMsgBtn, 'คัดลอก');
+        const ok = await copyToClipboard(textarea.value);
+        flashCopied(copyMsgBtn, 'คัดลอก', ok);
       });
 
       section.appendChild(header);
+      section.appendChild(editActions);
       section.appendChild(textarea);
       section.appendChild(copyMsgBtn);
       messagesList.appendChild(section);
@@ -351,6 +428,9 @@
   const copyBtn = document.getElementById('copyBtn');
   const resetBtn = document.getElementById('resetBtn');
   const paymentInfo = document.getElementById('paymentInfo');
+  const syncPaymentMsgBtn = document.getElementById('syncPaymentMsgBtn');
+
+  const MAX_QTY = 999;
 
   let lastSummaryText = '';
 
@@ -370,7 +450,7 @@
 
   function getQty(id) {
     const n = parseInt(inputs[id].value, 10);
-    return Number.isFinite(n) && n > 0 ? n : 0;
+    return Number.isFinite(n) && n > 0 ? Math.min(n, MAX_QTY) : 0;
   }
 
   function readQtys() {
@@ -451,11 +531,19 @@
   function clampInput(el) {
     let n = parseInt(el.value, 10);
     if (!Number.isFinite(n) || n < 0) n = 0;
+    else if (n > MAX_QTY) n = MAX_QTY;
     el.value = n;
   }
 
   Object.values(inputs).forEach((el) => {
+    el.addEventListener('focus', () => {
+      setTimeout(() => el.select(), 0);
+    });
     el.addEventListener('input', () => {
+      const parsed = parseInt(el.value, 10);
+      if (Number.isFinite(parsed) && parsed > MAX_QTY) {
+        el.value = MAX_QTY;
+      }
       render();
     });
     el.addEventListener('blur', () => {
@@ -469,7 +557,7 @@
       const target = inputs[btn.dataset.target];
       const current = getQty(btn.dataset.target);
       const delta = btn.dataset.action === 'inc' ? 1 : -1;
-      target.value = Math.max(0, current + delta);
+      target.value = Math.min(MAX_QTY, Math.max(0, current + delta));
       render();
     });
   });
@@ -485,16 +573,40 @@
 
   copyBtn.addEventListener('click', async () => {
     if (!lastSummaryText) return;
-    await copyToClipboard(lastSummaryText);
-    flashCopied(copyBtn, 'คัดลอกข้อความสรุป');
+    const ok = await copyToClipboard(lastSummaryText);
+    flashCopied(copyBtn, 'คัดลอกข้อความสรุป', ok);
   });
 
   // Payment info: load from localStorage, save on every edit.
-  paymentInfo.value = localStorage.getItem(PAYMENT_INFO_KEY) || DEFAULT_PAYMENT_INFO;
+  const savedPayment = safeGetStorage(PAYMENT_INFO_KEY);
+  paymentInfo.value = savedPayment !== null ? savedPayment : DEFAULT_PAYMENT_INFO;
   paymentInfo.addEventListener('input', () => {
-    localStorage.setItem(PAYMENT_INFO_KEY, paymentInfo.value);
+    safeSetStorage(PAYMENT_INFO_KEY, paymentInfo.value);
     render();
   });
+
+  if (syncPaymentMsgBtn) {
+    const defaultSyncLabel = syncPaymentMsgBtn.textContent;
+    syncPaymentMsgBtn.addEventListener('click', () => {
+      const paymentCard = messageSets.find((m) => m.id === 'payment');
+      if (paymentCard) {
+        paymentCard.text = paymentInfo.value;
+      } else {
+        messageSets.push({
+          id: 'payment',
+          title: 'ข้อมูลการโอนเงิน',
+          text: paymentInfo.value,
+        });
+      }
+      saveMessageSets();
+      renderMessageSets();
+      clearTimeout(syncPaymentMsgBtn._syncTimer);
+      syncPaymentMsgBtn.textContent = 'อัปเดตการ์ดแล้ว ✓';
+      syncPaymentMsgBtn._syncTimer = setTimeout(() => {
+        syncPaymentMsgBtn.textContent = defaultSyncLabel;
+      }, 1800);
+    });
+  }
 
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {

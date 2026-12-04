@@ -5,6 +5,7 @@
   --text-muted: #7a6f6a;
   --brand: #e05a3c;
   --brand-dark: #c04326;
+  --brand-hover: #a6371e;
   --border: #ece3df;
   --success-bg: #eaf7ee;
   --success-text: #1f7a3f;
@@ -31,7 +32,7 @@ body {
 
 .app-header {
   padding: 1.25rem 1rem 1rem;
-  background: var(--brand);
+  background: var(--brand-dark);
   color: #fff;
 }
 
@@ -43,7 +44,6 @@ body {
 .app-header .subtitle {
   margin: 0.25rem 0 0;
   font-size: 0.8rem;
-  opacity: 0.9;
 }
 
 .tabs {
@@ -56,20 +56,24 @@ body {
 
 .tab-btn {
   flex: 1;
-  padding: 0.65rem;
-  border: none;
+  min-height: 44px;
+  padding: 0.65rem 0.75rem;
+  border: 1.5px solid var(--border);
   border-radius: 10px;
-  background: rgba(0, 0, 0, 0.15);
-  color: #fff;
-  font-size: 0.9rem;
+  background: var(--card-bg);
+  color: var(--text);
+  font-size: 0.95rem;
   font-weight: 600;
   cursor: pointer;
+  touch-action: manipulation;
 }
 
 .tab-btn.active {
-  background: var(--bg);
-  color: var(--brand-dark);
+  background: var(--brand-dark);
+  border-color: var(--brand-dark);
+  color: #fff;
   font-weight: 700;
+  box-shadow: var(--shadow);
 }
 
 main {
@@ -88,7 +92,7 @@ main {
 }
 
 .tab-panel[hidden] {
-  display: none;
+  display: none !important;
 }
 
 .messages-toolbar {
@@ -113,6 +117,7 @@ main {
 
 .msg-lock-btn {
   flex-shrink: 0;
+  min-height: 44px;
   padding: 0.5rem 0.85rem;
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -131,13 +136,13 @@ main {
 }
 
 .msg-lock-btn.unlocked {
-  background: var(--brand);
-  border-color: var(--brand);
+  background: var(--brand-dark);
+  border-color: var(--brand-dark);
   color: #fff;
 }
 
 .msg-lock-btn.unlocked:active {
-  background: var(--brand-dark);
+  background: var(--brand-hover);
 }
 
 .messages-hint {
@@ -188,7 +193,7 @@ main {
   border: 1px solid transparent;
   border-radius: 6px;
   background: transparent;
-  font-size: 0.95rem;
+  font-size: 1rem;
   font-weight: 700;
   color: var(--text);
   font-family: inherit;
@@ -208,7 +213,6 @@ main {
 .message-title:focus {
   border-color: var(--border);
   background: var(--bg);
-  outline: none;
 }
 
 .message-title[readonly]:focus {
@@ -217,15 +221,28 @@ main {
   outline: none;
 }
 
+.msg-edit-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.6rem;
+}
+
+.msg-edit-actions[hidden] {
+  display: none !important;
+}
+
 .msg-move-btn {
   flex-shrink: 0;
-  width: 2rem;
-  height: 2rem;
+  width: 2.75rem;
+  height: 2.75rem;
+  min-width: 44px;
+  min-height: 44px;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--bg);
   color: var(--text);
-  font-size: 0.8rem;
+  font-size: 0.95rem;
   cursor: pointer;
   touch-action: manipulation;
   display: flex;
@@ -251,18 +268,56 @@ main {
 
 .msg-delete-btn {
   flex-shrink: 0;
-  width: 2rem;
-  height: 2rem;
-  border: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  min-width: 44px;
+  min-height: 44px;
+  margin-left: auto;
+  border: 1px solid #f2c8bf;
   border-radius: 8px;
-  background: transparent;
+  background: #fdf0ed;
+  color: var(--brand-dark);
   font-size: 1rem;
+  cursor: pointer;
+  touch-action: manipulation;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.msg-delete-btn:active {
+  background: #f9ded8;
+}
+
+.messages-empty {
+  background: var(--card-bg);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 2rem 1.25rem;
+  text-align: center;
+}
+
+.messages-empty p {
+  margin: 0 0 1rem;
+  color: var(--text-muted);
+  font-size: 0.95rem;
+}
+
+.restore-defaults-btn {
+  min-height: 44px;
+  padding: 0.65rem 1.1rem;
+  border: none;
+  border-radius: 10px;
+  background: var(--brand-dark);
+  color: #fff;
+  font-size: 0.95rem;
+  font-weight: 700;
   cursor: pointer;
   touch-action: manipulation;
 }
 
-.msg-delete-btn:active {
-  background: var(--border);
+.restore-defaults-btn:active {
+  background: var(--brand-hover);
 }
 
 .add-message-btn {
@@ -288,7 +343,7 @@ main {
   border: 1px solid var(--border);
   border-radius: 8px;
   font-family: inherit;
-  font-size: 0.85rem;
+  font-size: 1rem;
   line-height: 1.5;
   resize: vertical;
 }
@@ -306,11 +361,12 @@ main {
 .msg-copy-btn {
   display: block;
   width: 100%;
+  min-height: 44px;
   margin-top: 0.6rem;
   padding: 0.6rem;
   border: none;
   border-radius: 10px;
-  background: var(--brand);
+  background: var(--brand-dark);
   color: #fff;
   font-size: 0.9rem;
   font-weight: 700;
@@ -320,7 +376,7 @@ main {
 }
 
 .msg-copy-btn:active {
-  background: var(--brand-dark);
+  background: var(--brand-hover);
 }
 
 .msg-copy-btn.copied {
@@ -368,11 +424,11 @@ main {
 }
 
 .step-btn {
-  width: 2.4rem;
-  height: 2.4rem;
+  width: 2.75rem;
+  height: 2.75rem;
   border-radius: 50%;
   border: none;
-  background: var(--brand);
+  background: var(--brand-dark);
   color: #fff;
   font-size: 1.3rem;
   line-height: 1;
@@ -384,12 +440,12 @@ main {
 }
 
 .step-btn:active {
-  background: var(--brand-dark);
+  background: var(--brand-hover);
 }
 
 .stepper input[type="number"] {
   width: 3.2rem;
-  height: 2.4rem;
+  height: 2.75rem;
   text-align: center;
   font-size: 1.05rem;
   border: 1px solid var(--border);
@@ -405,6 +461,7 @@ main {
 
 .reset-btn {
   width: 100%;
+  min-height: 44px;
   margin-top: 0.9rem;
   padding: 0.7rem;
   border: 1px solid var(--border);
@@ -413,6 +470,7 @@ main {
   border-radius: 10px;
   font-size: 0.9rem;
   cursor: pointer;
+  touch-action: manipulation;
 }
 
 .reset-btn:active {
@@ -476,9 +534,14 @@ main {
 }
 
 .mode-btn.active {
-  background: var(--brand);
-  border-color: var(--brand);
+  background: var(--brand-dark);
+  border-color: var(--brand-dark);
   color: #fff;
+}
+
+.mode-btn.active:active {
+  background: var(--brand-hover);
+  border-color: var(--brand-hover);
 }
 
 .grand-total {
@@ -510,7 +573,7 @@ main {
   padding: 0.9rem;
   border: none;
   border-radius: 10px;
-  background: var(--brand);
+  background: var(--brand-dark);
   color: #fff;
   font-size: 1.05rem;
   font-weight: 700;
@@ -520,11 +583,16 @@ main {
 }
 
 .copy-btn:active {
-  background: var(--brand-dark);
+  background: var(--brand-hover);
 }
 
 .copy-btn.copied {
   background: var(--success-text);
+}
+
+.copy-btn.copy-failed,
+.msg-copy-btn.copy-failed {
+  background: #8c2f19;
 }
 
 .settings-section summary {
@@ -547,12 +615,33 @@ main {
   border: 1px solid var(--border);
   border-radius: 8px;
   font-family: inherit;
-  font-size: 0.85rem;
+  font-size: 1rem;
   resize: vertical;
+}
+
+.sync-payment-btn {
+  display: block;
+  min-height: 44px;
+  width: 100%;
+  margin-top: 0.6rem;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--brand-dark);
+  background: var(--card-bg);
+  color: var(--brand-dark);
+  border-radius: 8px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.sync-payment-btn:active {
+  background: var(--bg);
 }
 
 .lock-again-btn {
   display: block;
+  min-height: 44px;
   margin-top: 0.75rem;
   padding: 0.5rem 0.8rem;
   border: 1px solid var(--border);
@@ -561,6 +650,7 @@ main {
   border-radius: 8px;
   font-size: 0.8rem;
   cursor: pointer;
+  touch-action: manipulation;
 }
 
 .lock-screen {
@@ -569,11 +659,11 @@ main {
   align-items: center;
   justify-content: center;
   padding: 1.5rem;
-  background: var(--brand);
+  background: var(--brand-dark);
 }
 
 .lock-screen[hidden] {
-  display: none;
+  display: none !important;
 }
 
 .lock-card {
@@ -613,7 +703,7 @@ main {
   padding: 0.75rem;
   border: none;
   border-radius: 10px;
-  background: var(--brand);
+  background: var(--brand-dark);
   color: #fff;
   font-size: 1rem;
   font-weight: 700;
@@ -621,10 +711,17 @@ main {
 }
 
 #unlockBtn:active {
-  background: var(--brand-dark);
+  background: var(--brand-hover);
 }
 
 .lock-error {
   color: var(--brand-dark) !important;
   font-size: 0.8rem !important;
+}
+
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--brand-dark);
+  outline-offset: 2px;
 }

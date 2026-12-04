@@ -12,10 +12,10 @@
 </head>
 <body>
 <div id="lockScreen" class="lock-screen">
-  <form id="lockForm" class="lock-card">
+  <form id="lockForm" class="lock-card" novalidate>
     <h1>KoPor คำนวณราคาออเดอร์</h1>
     <p>กรุณาใส่รหัสผ่านทีมเพื่อเข้าใช้งาน</p>
-    <input type="password" id="passcodeInput" inputmode="numeric" pattern="[0-9]*" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="รหัสผ่าน" aria-label="รหัสผ่าน">
+    <input type="password" id="passcodeInput" inputmode="numeric" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="รหัสผ่าน" aria-label="รหัสผ่าน">
     <button type="submit" id="unlockBtn">เข้าใช้งาน</button>
     <p id="lockError" class="lock-error" hidden>รหัสผ่านไม่ถูกต้อง ลองใหม่อีกครั้งค่ะ</p>
   </form>
@@ -43,7 +43,7 @@
       <label for="squidQty">หมึกกังฟู <span class="price-hint">199 บาท/กระปุก</span></label>
       <div class="stepper">
         <button type="button" class="step-btn" data-action="dec" data-target="squidQty" aria-label="ลดจำนวนหมึกกังฟู">−</button>
-        <input type="number" id="squidQty" inputmode="numeric" min="0" step="1" value="0">
+        <input type="number" id="squidQty" inputmode="numeric" min="0" max="999" step="1" value="0">
         <button type="button" class="step-btn" data-action="inc" data-target="squidQty" aria-label="เพิ่มจำนวนหมึกกังฟู">+</button>
       </div>
     </div>
@@ -52,7 +52,7 @@
       <label for="mooQty">หมูหมัดฮุค <span class="price-hint">149 บาท/กระปุก</span></label>
       <div class="stepper">
         <button type="button" class="step-btn" data-action="dec" data-target="mooQty" aria-label="ลดจำนวนหมูหมัดฮุค">−</button>
-        <input type="number" id="mooQty" inputmode="numeric" min="0" step="1" value="0">
+        <input type="number" id="mooQty" inputmode="numeric" min="0" max="999" step="1" value="0">
         <button type="button" class="step-btn" data-action="inc" data-target="mooQty" aria-label="เพิ่มจำนวนหมูหมัดฮุค">+</button>
       </div>
     </div>
@@ -61,7 +61,7 @@
       <label for="kwabeeQty">กวาบี่กวาบอง <span class="price-hint">149 บาท/กระปุก</span></label>
       <div class="stepper">
         <button type="button" class="step-btn" data-action="dec" data-target="kwabeeQty" aria-label="ลดจำนวนกวาบี่กวาบอง">−</button>
-        <input type="number" id="kwabeeQty" inputmode="numeric" min="0" step="1" value="0">
+        <input type="number" id="kwabeeQty" inputmode="numeric" min="0" max="999" step="1" value="0">
         <button type="button" class="step-btn" data-action="inc" data-target="kwabeeQty" aria-label="เพิ่มจำนวนกวาบี่กวาบอง">+</button>
       </div>
     </div>
@@ -93,6 +93,7 @@
       <summary>ตั้งค่าเลขบัญชี/ข้อมูลการโอน</summary>
       <label for="paymentInfo" class="settings-label">ข้อความนี้จะแนบท้ายสรุปทุกครั้ง (บันทึกอัตโนมัติในเครื่องนี้)</label>
       <textarea id="paymentInfo" rows="5"></textarea>
+      <button type="button" id="syncPaymentMsgBtn" class="sync-payment-btn">อัปเดตไปที่การ์ด "ข้อมูลการโอนเงิน" ด้วย</button>
       <button type="button" id="lockAgainBtn" class="lock-again-btn">ล็อกหน้าจออีกครั้ง</button>
     </details>
   </section>

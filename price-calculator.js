@@ -187,6 +187,7 @@
    * @return {{total:number, shipping:number, grand:number, buckets:Array}}
    */
   function calculateSquidPrice(qty) {
+    qty = Math.max(0, Math.floor(qty || 0));
     if (!qty || qty <= 0) {
       return { total: 0, shipping: 0, grand: 0, buckets: [] };
     }
@@ -225,6 +226,7 @@
    * @return {{total:number, shipping:number, grand:number, buckets:Array}}
    */
   function calculateColdPrice(qty) {
+    qty = Math.max(0, Math.floor(qty || 0));
     if (!qty || qty <= 0) {
       return { total: 0, shipping: 0, grand: 0, buckets: [] };
     }
@@ -269,8 +271,8 @@
    * @return {{total:number, shipping:number, grand:number, buckets:Array}}
    */
   function calculateMixedPrice(coldQty, squidQty) {
-    coldQty = coldQty || 0;
-    squidQty = squidQty || 0;
+    coldQty = Math.max(0, Math.floor(coldQty || 0));
+    squidQty = Math.max(0, Math.floor(squidQty || 0));
     const total = coldQty + squidQty;
     const base = calculateColdPrice(total);
 
@@ -335,8 +337,8 @@
    * @return {{total:number, shipping:number, grand:number, buckets:Array}}
    */
   function calculateOrderPrice(coldQty, squidQty) {
-    coldQty = coldQty || 0;
-    squidQty = squidQty || 0;
+    coldQty = Math.max(0, Math.floor(coldQty || 0));
+    squidQty = Math.max(0, Math.floor(squidQty || 0));
 
     if (coldQty === 0 && squidQty === 0) {
       return { total: 0, shipping: 0, grand: 0, buckets: [] };

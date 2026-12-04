@@ -115,7 +115,7 @@
   function flashCopied(btn, defaultLabel, ok = true) {
     clearTimeout(btn._copyResetTimer);
     if (ok) {
-      btn.textContent = 'ก้อปแล้ว ✓';
+      btn.textContent = 'คัดลอกแล้ว ✓';
       btn.classList.add('copied');
       btn.classList.remove('copy-failed');
       btn._copyResetTimer = setTimeout(() => {
@@ -154,11 +154,11 @@
     },
     {
       id: 'moo', legacyKey: 'msg-moo', title: 'หมูหมัดฮุค (สินค้า)',
-      text: '🐷หมูหมัดฮุค🐷\nเริ่มต้นกระปุกละ 149 บาท\n\nหมูหมักซอสสเต๊ก เนื้อสันในนุ่มละลายในปาก มันน้อย เสริฟพร้อมน้ำจิ้มซีฟู้ดสูตรคุณแม่ อร่อยครบรสไม่เหมือนใคร\n\nค่าส่ง 150 บาท\nจัดส่งแบบเย็น ราคาเหมา\nรับสินค้าทันที 1-2 วัน\nSAMEDAY-DELIVERY',
+      text: '🐷หมูหมัดฮุค🐷\nเริ่มต้นกระปุกละ 149 บาท\n\nหมูหมักซอสสเต๊ก เนื้อสันในนุ่มละลายในปาก มันน้อย เสิร์ฟพร้อมน้ำจิ้มซีฟู้ดสูตรคุณแม่ อร่อยครบรสไม่เหมือนใคร\n\nค่าส่ง 150 บาท\nจัดส่งแบบเย็น ราคาเหมา\nรับสินค้าทันที 1-2 วัน\nSAMEDAY-DELIVERY',
     },
     {
       id: 'squid', legacyKey: 'msg-squid', title: 'หมึกกังฟู (สินค้า)',
-      text: '🦑 หมึกกังฟู 🦑\nเริ่มต้นกระปุกละ 199 บาท\n\nหมึกกังฟู กรอบพรีเมียม โปรตีนล้วนๆไม่มีแป้ง หอมรสชีสแบบโรงหนัง ดิปด้วยซอสทรัฟเฟิ้ลสุดลงตัว\n\nค่าส่ง 50 บาท\nNORMAL-DELIVERY',
+      text: '🦑 หมึกกังฟู 🦑\nเริ่มต้นกระปุกละ 199 บาท\n\nหมึกกังฟู กรอบพรีเมียม โปรตีนล้วนๆไม่มีแป้ง หอมรสชีสแบบโรงหนัง ดิปด้วยซอสทรัฟเฟิลสุดลงตัว\n\nค่าส่ง 50 บาท\nNORMAL-DELIVERY',
     },
     {
       id: 'kwabee', legacyKey: 'msg-kwabee', title: 'กวาบี่กวาบอง (สินค้า)',
@@ -166,11 +166,11 @@
     },
     {
       id: 'promo', legacyKey: 'msg-promo', title: 'โปรโมชั่น (2 สินค้า)',
-      text: '🥒🥒🆚🐷🐷\nPromotion : กวาบี่กวาบอง/หมูหมัดฮุค\n🔸 **3 กระปุก 379 บาท**\n(ปกติ 447 บาท)\n💰 ประหยัดทันที 68 บาท\n\n🔥 **5 กระปุก 739 บาท\nส่งฟรีทั่วประเทศ**\n(ปกติ 895 บาท)\n💰 ประหยัดรวม 156 บาท\nไม่มีค่าส่งอีกต่อไป\n\n🔥 **7 กระปุก 979 บาท\nส่งฟรีทั่วประเทศ**\n(ปกติ 1,193 บาท)\n💰 ประหยัดรวม 214 บาท\nไม่มีค่าส่งอีกต่อไป\n\n===============\n🦑🦑🦑🦑🦑\nPromotion : หมึกกังฟู\n🔸 **2 กระปุก 369 บาท**\n(ปกติ 398 บาท)\n💰 ประหยัดทันที 29 บาท\n\n🔥 **3 กระปุก 597 บาท\nส่งฟรีทั่วประเทศ**\n(ปกติ 647 บาท)\n💰 ประหยัดรวม 50 บาท\nไม่มีค่าส่งอีกต่อไป\n\n🔥 **5 กระปุก 939 บาท\nส่งฟรีทั่วประเทศ**\n(ปกติ 1,045 บาท)\n💰 ประหยัดรวม 106 บาท\nไม่มีค่าส่งอีกต่อไป\n\n🎉Promotion ข้างต้นสามารถคละได้ แต่จะยึดราคาเป็นโปรของแตงกวาเลยครับ แต่จะ +50 บาทในทุกๆจำนวนหมึกที่คละเข้าไปแทนครับ',
+      text: '🥒🥒🆚🐷🐷\nPromotion : กวาบี่กวาบอง/หมูหมัดฮุค\n🔸 3 กระปุก 379 บาท\n(ปกติ 447 บาท)\n💰 ประหยัดทันที 68 บาท\n\n🔥 5 กระปุก 739 บาท\nส่งฟรีทั่วประเทศ\n(ปกติ 895 บาท)\n💰 ประหยัดรวม 156 บาท\nไม่มีค่าส่งอีกต่อไป\n\n🔥 7 กระปุก 979 บาท\nส่งฟรีทั่วประเทศ\n(ปกติ 1,193 บาท)\n💰 ประหยัดรวม 214 บาท\nไม่มีค่าส่งอีกต่อไป\n\n===============\n🦑🦑🦑🦑🦑\nPromotion : หมึกกังฟู\n🔸 2 กระปุก 369 บาท\n(ปกติ 398 บาท)\n💰 ประหยัดทันที 29 บาท\n\n🔥 3 กระปุก 597 บาท\nส่งฟรีทั่วประเทศ\n(ปกติ 647 บาท)\n💰 ประหยัดรวม 50 บาท\nไม่มีค่าส่งอีกต่อไป\n\n🔥 5 กระปุก 939 บาท\nส่งฟรีทั่วประเทศ\n(ปกติ 1,045 บาท)\n💰 ประหยัดรวม 106 บาท\nไม่มีค่าส่งอีกต่อไป\n\n🎉Promotion ข้างต้นสามารถคละได้ แต่จะยึดราคาเป็นโปรของแตงกวาเลยครับ แต่จะ +50 บาทในทุกๆจำนวนหมึกที่คละเข้าไปแทนครับ',
     },
     {
       id: 'cookMoo', legacyKey: 'msg-cook-moo', title: 'วิธีทำหมู',
-      text: '**🐷 วิธีการทำหมู (อัปเดตใหม่เพื่อความนุ่มฟินกว่าเดิม!)**\n\n▶️ เนื่องจาก Feedback จากคุณลูกค้า ทางร้านจึงได้ปรับเปลี่ยนรูปแบบใหม่นะครับ จากเดิมที่เป็นชิ้นเล็กร้านหั่นให้ **เปลี่ยนเป็นชิ้นใหญ่เพื่อให้คุณลูกค้าทำเสร็จแล้วนำมาหั่นเอง** ✨วิธีนี้จะได้เนื้อหมูที่นุ่มชุ่มฉ่ำกว่าเดิม และหน้าตาตรงปกตรงตามภาพขายเลยครับ 🤤\n\n---\n\n**⏱️ ปรับเวลาการทำใหม่ (ข้างกระปุก)**\n\n* เปลี่ยนจาก: อบพลิกฝั่งละ 4 นาที\n* **เปลี่ยนเป็น: อบพลิกฝั่งละ 8 นาที**\n* ⌛ *รวมเวลาใช้เวลา Cooking ทั้งหมด 16 นาทีครับ*\n\n---\n\n**💡 ทริคความอร่อยเพิ่มเติม**\n\n* 🔪 คุณลูกค้าสามารถลองหั่นตรงกลางเพื่อเช็คความสุกได้เลยครับ\n* ▶️ เนื่องจากส่วนหมูที่ร้านใช้เป็น **"สันใน"** เมื่อสุกแล้วเนื้ออาจจะมีสีอมชมพูหรือแดงได้บ้างนิดหน่อยนะครับ **ให้เช็คดูแค่ว่าไม่มีเลือดซึมออกมาก็ถือว่าสุกพร้อมทานแล้วครับ**\n* ⚠️ *ไม่แนะนำให้อบนานเกินไป ไม่งั้นเนื้อหมูอาจจะแห้งเกินไป (Overcooked) ได้ครับ*',
+      text: '🐷 วิธีการทำหมู (อัปเดตใหม่เพื่อความนุ่มฟินกว่าเดิม!)\n\n▶️ เนื่องจาก Feedback จากคุณลูกค้า ทางร้านจึงได้ปรับเปลี่ยนรูปแบบใหม่นะครับ จากเดิมที่เป็นชิ้นเล็กร้านหั่นให้ เปลี่ยนเป็นชิ้นใหญ่เพื่อให้คุณลูกค้าทำเสร็จแล้วนำมาหั่นเอง ✨วิธีนี้จะได้เนื้อหมูที่นุ่มชุ่มฉ่ำกว่าเดิม และหน้าตาตรงปกตรงตามภาพขายเลยครับ 🤤\n\n──────────\n\n⏱️ ปรับเวลาการทำใหม่ (ข้างกระปุก)\n\n- เปลี่ยนจาก: อบพลิกฝั่งละ 4 นาที\n- เปลี่ยนเป็น: อบพลิกฝั่งละ 8 นาที\n- ⌛ รวมเวลา Cooking ทั้งหมด 16 นาทีครับ\n\n──────────\n\n💡 ทริคความอร่อยเพิ่มเติม\n\n- 🔪 คุณลูกค้าสามารถลองหั่นตรงกลางเพื่อเช็กความสุกได้เลยครับ\n- ▶️ เนื่องจากส่วนหมูที่ร้านใช้เป็น "สันใน" เมื่อสุกแล้วเนื้ออาจจะมีสีอมชมพูหรือแดงได้บ้างนิดหน่อยนะครับ ให้เช็กดูแค่ว่าไม่มีเลือดซึมออกมาก็ถือว่าสุกพร้อมทานแล้วครับ\n- ⚠️ ไม่แนะนำให้อบนานเกินไป ไม่งั้นเนื้อหมูอาจจะแห้งเกินไป (Overcooked) ได้ครับ',
     },
     {
       id: 'noCod', title: 'ไม่มีเก็บเงินปลายทาง (COD)',
@@ -224,6 +224,15 @@
   const messagesHint = document.getElementById('messagesHint');
   const messagesList = document.getElementById('messagesList');
   const addMessageBtn = document.getElementById('addMessageBtn');
+  const messageSearchInput = document.getElementById('messageSearchInput');
+  let messageSearchQuery = '';
+
+  if (messageSearchInput) {
+    messageSearchInput.addEventListener('input', () => {
+      messageSearchQuery = messageSearchInput.value.trim().toLowerCase();
+      renderMessageSets();
+    });
+  }
 
   if (toggleEditMessagesBtn) {
     toggleEditMessagesBtn.addEventListener('click', () => {
@@ -282,7 +291,43 @@
       return;
     }
 
-    messageSets.forEach((set, index) => {
+    const isFiltering = Boolean(messageSearchQuery);
+    const filtered = messageSets
+      .map((set, index) => ({ set, index }))
+      .filter(({ set }) => {
+        if (!isFiltering) return true;
+        const title = (set.title || '').toLowerCase();
+        const text = (set.text || '').toLowerCase();
+        return title.includes(messageSearchQuery) || text.includes(messageSearchQuery);
+      });
+
+    if (filtered.length === 0) {
+      const emptyBox = document.createElement('div');
+      emptyBox.className = 'messages-empty';
+
+      const emptyText = document.createElement('p');
+      emptyText.textContent = 'ไม่พบชุดข้อความที่ตรงกับคำค้น';
+
+      const clearBtn = document.createElement('button');
+      clearBtn.type = 'button';
+      clearBtn.className = 'clear-search-btn';
+      clearBtn.textContent = 'ล้างคำค้น';
+      clearBtn.addEventListener('click', () => {
+        messageSearchQuery = '';
+        if (messageSearchInput) {
+          messageSearchInput.value = '';
+          messageSearchInput.focus();
+        }
+        renderMessageSets();
+      });
+
+      emptyBox.appendChild(emptyText);
+      emptyBox.appendChild(clearBtn);
+      messagesList.appendChild(emptyBox);
+      return;
+    }
+
+    filtered.forEach(({ set, index }) => {
       const section = document.createElement('section');
       section.className = 'message-set';
 
@@ -318,7 +363,7 @@
       upBtn.setAttribute('aria-label', 'เลื่อนขึ้น');
       upBtn.textContent = '▲';
       upBtn.hidden = !isMessagesUnlocked;
-      upBtn.disabled = index === 0;
+      upBtn.disabled = index === 0 || isFiltering;
       upBtn.addEventListener('click', () => {
         if (index > 0) {
           const temp = messageSets[index];
@@ -336,7 +381,7 @@
       downBtn.setAttribute('aria-label', 'เลื่อนลง');
       downBtn.textContent = '▼';
       downBtn.hidden = !isMessagesUnlocked;
-      downBtn.disabled = index === messageSets.length - 1;
+      downBtn.disabled = index === messageSets.length - 1 || isFiltering;
       downBtn.addEventListener('click', () => {
         if (index < messageSets.length - 1) {
           const temp = messageSets[index];
@@ -370,6 +415,7 @@
       textarea.rows = 6;
       textarea.value = set.text;
       textarea.readOnly = !isMessagesUnlocked;
+      textarea.setAttribute('aria-label', 'เนื้อหาชุดข้อความ ' + (set.title || (index + 1)));
       textarea.addEventListener('input', () => {
         set.text = textarea.value;
         saveMessageSets();
@@ -394,6 +440,8 @@
 
   addMessageBtn.addEventListener('click', () => {
     messageSets.push({ id: 'custom-' + Date.now(), title: 'ชุดข้อความใหม่', text: '' });
+    messageSearchQuery = '';
+    if (messageSearchInput) messageSearchInput.value = '';
     saveMessageSets();
     renderMessageSets();
     const lastTextarea = messagesList.querySelector('.message-set:last-child .message-text');

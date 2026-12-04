@@ -8,6 +8,9 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700;800&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -23,8 +26,13 @@
 
 <div id="appContent" hidden>
 <header class="app-header">
-  <h1>KoPor คำนวณราคาออเดอร์</h1>
-  <p class="subtitle">เครื่องมือภายในทีมแอดมิน — ไม่เชื่อมต่อระบบใด ๆ</p>
+  <div class="app-header-inner">
+    <div class="app-header-title">
+      <h1>KoPor คำนวณราคาออเดอร์</h1>
+      <p class="subtitle">เครื่องมือภายในทีมแอดมิน — ไม่เชื่อมต่อระบบใด ๆ</p>
+    </div>
+    <button type="button" id="lockAgainBtn" class="lock-header-btn" aria-label="ล็อกหน้าจอ">🔒 ล็อก</button>
+  </div>
 </header>
 
 <nav class="tabs" role="tablist">
@@ -94,7 +102,6 @@
       <label for="paymentInfo" class="settings-label">ข้อความนี้จะแนบท้ายสรุปทุกครั้ง (บันทึกอัตโนมัติในเครื่องนี้)</label>
       <textarea id="paymentInfo" rows="5"></textarea>
       <button type="button" id="syncPaymentMsgBtn" class="sync-payment-btn">อัปเดตไปที่การ์ด "ข้อมูลการโอนเงิน" ด้วย</button>
-      <button type="button" id="lockAgainBtn" class="lock-again-btn">ล็อกหน้าจออีกครั้ง</button>
     </details>
   </section>
 </div>
@@ -103,6 +110,10 @@
   <div class="messages-toolbar">
     <p id="messagesHint" class="messages-hint">ล็อกอยู่เพื่อกันกดผิด — กด &quot;✏️ แก้ไขชุดข้อความ&quot; หากต้องการแก้ เลื่อนลำดับ หรือเพิ่ม/ลบ</p>
     <button type="button" id="toggleEditMessagesBtn" class="msg-lock-btn">✏️ แก้ไขชุดข้อความ</button>
+  </div>
+
+  <div class="messages-search-wrap">
+    <input type="search" id="messageSearchInput" class="message-search" placeholder="🔍 ค้นหาชุดข้อความ..." aria-label="ค้นหาชุดข้อความ">
   </div>
 
   <div id="messagesList"></div>

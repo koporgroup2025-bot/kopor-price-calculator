@@ -3,7 +3,7 @@
 // the app usable without a connection while avoiding the classic PWA trap
 // of a stale cache-first strategy silently serving old code after every
 // deploy. Bump CACHE_NAME whenever the precache list itself changes.
-const CACHE_NAME = 'kopor-price-calc-v16';
+const CACHE_NAME = 'kopor-price-calc-v17';
 const PRECACHE_URLS = [
   './',
   './index.html',
@@ -50,6 +50,6 @@ self.addEventListener('fetch', (event) => {
         caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
       }
       return response;
-    }).catch(() => caches.match(event.request))
+    }).catch(() => caches.match(event.request, { ignoreSearch: true }))
   );
 });

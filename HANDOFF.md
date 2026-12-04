@@ -1,5 +1,5 @@
 # HANDOFF: KoPor Order Price Calculator PWA
-Generated: 2026-12-04 19:15 | Source session: DEEPCHECK-FIX phase (ดู `docs/audit/DEEPCHECK-2026-12-04.md` + `docs/relay/DEEPCHECK-FIX-PLAN.md` + `docs/relay/DEEPCHECK-FIX-OUTPUT.md`) — ตรวจระบบทั้งระบบด้วย `/deepcheck` และแก้รายการสำคัญ D1–D13 ครบแล้ว: (1) ลบ GAS Deployment ID ออกจาก `HANDOFF.md` เพื่อความปลอดภัยบน public repo, (2) แก้ promo auto-migration ให้รันครั้งเดียวด้วย `kopor.promoMigratedV15` ไม่เขียนทับการแก้ของผู้ใช้, (3) ครอบ `localStorage` ด้วย `safeGetStorage`/`safeSetStorage`, (4) ตรวจผล `copyToClipboard()` จริง + แจ้งเตือนเมื่อล้มเหลว, (5) อนุญาตเว้นวรรคใน passcode (`novalidate` + เอา `pattern` ออก), (6) จำกัดจำนวนสินค้า `0..999` + select-on-focus, (7) ปุ่มซิงก์เลขบัญชีไปการ์ดชุดข้อความ + ปุ่มคืนค่า 9 ชุดเมื่อลบหมด, (8) ปรับ contrast แท็บ/ปุ่มหลักผ่าน WCAG AA (`#c04326`), ฟอนต์ช่องกรอก `1rem` (`16px`), และปุ่มมือถือ `>= 44px` พร้อมแยกแถบแก้ไข `.msg-edit-actions` → test suite ผ่าน 2,150 assertions, regression 0 mismatch (441 baseline), crosscheck กับ `kopor-line-bot` 0 mismatch, ทดสอบซ้ำบนเบราว์เซอร์ Desktop (`1280×800`) และมือถือ (`390×844`) ผ่านครบ (0 console errors) → cache bump v15→v16 → เตรียม Commit & Deploy ขึ้น GitHub Pages (`kopor-line-bot` ไม่มีการแก้สูตรราคา จึงยังคงอยู่ที่ `@19` ตามเดิม)
+Generated: 2026-12-05 02:07 | Source session: DEEPCHECK-FIX2 phase (ดู `docs/audit/DEEPCHECK-2026-12-04.md` + `docs/relay/DEEPCHECK-FIX2-PLAN.md` + `docs/relay/DEEPCHECK-FIX2-OUTPUT.md`) — ดำเนินการแก้ข้อ D15 และ D16 ต่อจากรอบ D1–D13 (`8d2d59c`) และเจ้าของยืนยันคงสูตรราคาเดิมสำหรับ D14: (1) เพิ่ม `{ ignoreSearch: true }` ใน `service-worker.js` เพื่อเปิดออฟไลน์ได้แม้มี query string, (2) เพิ่มช่องค้นหา `#messageSearchInput` ในแท็บชุดข้อความ (กรองทันที, ปิดปุ่ม `▲`/`▼` ระหว่างค้นหา, มีปุ่มล้างคำค้น, ล้างเมื่อเพิ่มการ์ดใหม่), (3) ย้ายปุ่ม `🔒 ล็อก` (`#lockAgainBtn`) ขึ้นมุมขวาบน header (`44px`), (4) โหลดฟอนต์ `Sarabun` จริงและจัด `.app-header-inner` กึ่งกลาง `480px`, (5) ปรับคำแจ้งคัดลอกเป็น `'คัดลอกแล้ว ✓'`, ลบ Markdown `*`/`**`/`---` และแก้คำสะกดใน `DEFAULT_MESSAGE_SETS`, (6) เพิ่ม `Math.max(0, Math.floor(qty || 0))` กันเลขทศนิยมใน `price-calculator.js` → test suite 2,150 assertions, regression 0/441, crosscheck 0, เบราว์เซอร์ Desktop & `390×844` ผ่านครบ (0 console errors) → cache bump v16→v17 → Deploy ขึ้น GitHub Pages (`kopor-line-bot` ยังคงอยู่ที่ `@19`)
 
 ## 🎯 ภาพรวมงาน (สำหรับคนที่เพิ่งเห็นไฟล์นี้ครั้งแรก)
 - เครื่องมือคำนวณราคาออเดอร์สำหรับทีมแอดมิน **KoPor Group** — static site ล้วนๆ ไม่มี backend/API/AI ใดๆ คำนวณฝั่ง client ทั้งหมด
@@ -7,7 +7,7 @@ Generated: 2026-12-04 19:15 | Source session: DEEPCHECK-FIX phase (ดู `docs/
 - ทุกบรรทัดราคาในสรุปตอนนี้บอก**สินค้าที่นับรวมในโปรนั้นๆ** (เช่น "หมูหมัดฮุค 2 + กวาบี่กวาบอง 3") พร้อมป้ายประเภทส่ง `[ส่งเย็น]` (หมู/แตงกวา) หรือ `[ส่งปกติ]` (หมึก) ต่อท้ายชื่อโปร — ดูตัวอย่างเต็มในหัวข้อ "ข้อความสรุปฟอร์แมตเต็ม" ด้านล่าง (รายละเอียดขั้นตอนราคาเหมือนกันทุกประการทั้งสองโหมด มีแค่บรรทัดค่าส่ง/ยอดสุทธิท้ายสุดที่ต่างกัน — ดูหัวข้อ "โหมดรับเองที่ร้าน")
 - มีแท็บที่สองคือ "ชุดข้อความ" — คลังข้อความสำเร็จรูปตอบลูกค้า (tracking, โปรโมชั่น, วิธีทำอาหาร ฯลฯ) ที่แอดมิน**เพิ่ม/ลบ/แก้ไข/เลื่อนลำดับเองได้อิสระ**ในหน้าเว็บเลย พร้อมระบบ **ล็อกกันกดผิดโดยอัตโนมัติ** (ต้องกดปุ่ม `✏️ แก้ไขชุดข้อความ` ก่อนจึงจะแก้/เลื่อนลำดับ/ลบ/เพิ่มได้ แล้วกด `🔒 บันทึกและล็อก` เมื่อเสร็จ — ระบบบันทึกอัตโนมัติทันทีที่พิมพ์ และมีปุ่มคืนค่าเริ่มต้น 9 ชุดหากลบออกหมด)
 - โปรเจกต์พี่น้องคือ **kopor-line-bot** (path: `C:\Users\LENOVO\1xClaude-Projects\kopor-line-bot`) ซึ่งเป็นบอท LINE OA จริงที่ใช้สูตรราคา**และข้อความสรุปโหมดจัดส่ง**เดียวกันเป๊ะ (พอร์ตข้ามมาจากที่นั่น คนละ syntax — ES5/Apps Script ที่นั่น, modern JS/CommonJS ที่นี่) — **ทุกครั้งที่แก้สูตรราคาหรือ formatter ข้อความ "โหมดจัดส่ง" ที่นี่ ต้องไปแก้ `Pricecalculator.js`/`Code.js`/`Sheetservice.js` ที่นั่นให้ตรงกันด้วยเสมอ แล้ว crosscheck ด้วย `docs/relay/crosscheck.js`** (โหมด "รับเองที่ร้าน" เป็น PWA-only ไม่ต้องพอร์ตไปบอท) ดู [HANDOFF ของ kopor-line-bot](../kopor-line-bot/HANDOFF.md)
-- **สถานะ:** Live PWA = `master` (`cache v16`, Deploy ขึ้น GitHub Pages แล้ว), Live LINE OA Bot = GAS Deployment `@19` (ไม่เปลี่ยนแปลงในรอบนี้)
+- **สถานะ:** Live PWA = `master` (`cache v17`, Deploy ขึ้น GitHub Pages แล้ว), Live LINE OA Bot = GAS Deployment `@19` (ไม่เปลี่ยนแปลงในรอบนี้)
 - **Workflow ปัจจุบัน:** งานลักษณะนี้ทำผ่าน `plan-relay-auto` — ไฟล์แผน/output/รายงาน audit/สคริปต์ยืนยันอยู่ใน `docs/` (เก็บในเครื่องเท่านั้น ไม่ commit)
 
 ## 📋 SPEC ที่ fix แล้ว (ห้ามถามซ้ำ ห้ามเปลี่ยนเอง)
@@ -20,7 +20,7 @@ Generated: 2026-12-04 19:15 | Source session: DEEPCHECK-FIX phase (ดู `docs/
 - **GitHub repo:** https://github.com/koporgroup2025-bot/kopor-price-calculator (public repo, ตั้งใจ)
 - **GitHub account ที่ใช้ push:** `koporgroup2025-bot` — เครื่องนี้มี `gh` CLI login ไว้หลายบัญชี **ก่อน push ทุกครั้งเช็คด้วย `gh auth status` ว่า active account เป็น `koporgroup2025-bot`** ถ้าไม่ใช่ ให้ `gh auth switch --hostname github.com --user koporgroup2025-bot` ก่อน — เจอ active account สลับเองมาแล้วหลายรอบข้ามหลาย session อย่าข้ามการเช็คนี้เด็ดขาด
 - **GitHub Pages:** เปิดใช้งานแล้ว serve จาก branch `master` root (`/`)
-- **CACHE_NAME:** ปัจจุบัน = `kopor-price-calc-v16` (Live บน GitHub Pages) — ครั้งถัดไปที่แก้ไฟล์ใน `PRECACHE_URLS` ให้ bump เป็น `v17`. ประวัติ: v11→v12 (ชุดข้อความ dynamic) → v12→v13 (STEPTEXT ข้อความสรุปละเอียด) → v13→v14 (โหมดรับเองที่ร้าน) → v14→v15 (PROMO1000 โปรใหม่ 939/979 + ล็อกและเลื่อนลำดับชุดข้อความ) → v15→v16 (Deepcheck fixes D1–D13)
+- **CACHE_NAME:** ปัจจุบัน = `kopor-price-calc-v17` (Live บน GitHub Pages) — ครั้งถัดไปที่แก้ไฟล์ใน `PRECACHE_URLS` ให้ bump เป็น `v18`. ประวัติ: v11→v12 (ชุดข้อความ dynamic) → v12→v13 (STEPTEXT ข้อความสรุปละเอียด) → v13→v14 (โหมดรับเองที่ร้าน) → v14→v15 (PROMO1000 โปรใหม่ 939/979 + ล็อกและเลื่อนลำดับชุดข้อความ) → v15→v16 (Deepcheck fixes D1–D13) → v16→v17 (Deepcheck fixes D15–D16)
 
 ### โหมด "🏪 รับเองที่ร้าน" (PWA-only — owner อนุมัติแล้ว)
 - ปุ่ม toggle "🚚 จัดส่ง | 🏪 รับเองที่ร้าน" อยู่บนสุดของแท็บเครื่องคำนวณ (เหนือช่องกรอกจำนวนสินค้า) — ค่าเริ่มต้นเสมอคือ "🚚 จัดส่ง" ทุกครั้งที่เปิด/รีโหลดแอป **หรือกดปุ่มรีเซ็ต** (ตั้งใจไม่ persist ผ่าน localStorage เหมือน passcode)
@@ -92,7 +92,7 @@ Generated: 2026-12-04 19:15 | Source session: DEEPCHECK-FIX phase (ดู `docs/
 - **Pure pricing logic** อยู่ใน `price-calculator.js` เท่านั้น — ไม่แตะ DOM เลย export ทั้งแบบ CommonJS (ให้ test) และ `window.PriceCalculator` (ให้ browser) รวมถึง `calculatePickupQuote()`
 - **`bestBlockCombo(R, blocks, unitPrice)`** — DP หาชุดผสมบล็อกที่ถูกที่สุดสำหรับจำนวนส่วนเกิน R ใดๆ (ใช้เฉพาะโหมดจัดส่ง, โหมดรับเองที่ร้านเรียกโหมดจัดส่งแล้วหักค่าส่งทีหลัง ไม่มีตารางแยก)
 - **UI glue** อยู่ใน `app.js` — `safeGetStorage`/`safeSetStorage`, lock screen, tab switching, **fulfillment mode toggle (`.mode-btn`, ตัวแปร `fulfillment`, ไม่ persist)**, qty inputs (`MAX_QTY = 999`, select-on-focus), verified copy-to-clipboard (`copyToClipboard()` คืน boolean + `flashCopied()`), message-sets rendering (`renderMessageSets()`, `saveMessageSets()`, `loadMessageSets()`, one-time `kopor.promoMigratedV15`, empty state + restore defaults), payment sync button (`#syncPaymentMsgBtn`)
-- **Service Worker (`service-worker.js`)** — network-first + `cache:'no-store'` — **ต้อง bump `CACHE_NAME` ทุกครั้งที่แก้ไฟล์ใน `PRECACHE_URLS`** (ปัจจุบัน `kopor-price-calc-v16`)
+- **Service Worker (`service-worker.js`)** — network-first + `cache:'no-store'` + `{ ignoreSearch: true }` ใน fallback — **ต้อง bump `CACHE_NAME` ทุกครั้งที่แก้ไฟล์ใน `PRECACHE_URLS`** (ปัจจุบัน `kopor-price-calc-v17`)
 - **วิธีทดสอบสูตรราคาก่อน deploy:** `node test/test-price-calculator.js` ต้องขึ้น "All N test cases passed."
 - **วิธี cross-check กับ kopor-line-bot ก่อน deploy สูตรราคา (โหมดจัดส่งเท่านั้น):** `node docs/relay/crosscheck.js`
 - **วิธี regression กันสูตรโหมดจัดส่งเพี้ยนโดยไม่ตั้งใจ:** `node docs/relay/regression.js` เทียบกับ `docs/relay/baseline-grand.json` (441 combo, ต้อง 0 mismatch เสมอ)
@@ -101,45 +101,45 @@ Generated: 2026-12-04 19:15 | Source session: DEEPCHECK-FIX phase (ดู `docs/
 ## 📁 ไฟล์
 Path หลัก: `C:\Users\LENOVO\1xClaude-Projects\kopor-price-calculator\`
 
-| ไฟล์ | หน้าที่ | แก้ session นี้ (`DEEPCHECK-FIX`) ไหม |
+| ไฟล์ | หน้าที่ | แก้ session ล่าสุด (`DEEPCHECK-FIX` / `DEEPCHECK-FIX2`) ไหม |
 |---|---|---|
-| `index.html` | โครงหน้า: lock screen, tab bar, calc panel, messages panel | ✅ เพิ่ม `novalidate` / ถอด `pattern` จาก `#passcodeInput`, เพิ่ม `max="999"` ที่ช่องจำนวน 3 ช่อง, เพิ่มปุ่ม `#syncPaymentMsgBtn` |
-| `style.css` | mobile-first styling ทั้งหมด | ✅ เพิ่ม `--brand-hover`, ปรับสีแท็บ/ปุ่มหลักเป็น `--brand-dark` (`#c04326`), ฟอนต์ช่องกรอก `1rem`, ปุ่ม `>= 44px`, `.msg-edit-actions` + `.msg-delete-btn` แยกขวา, `.copy-failed`, `.sync-payment-btn`, `.messages-empty`, `.restore-defaults-btn`, `:focus-visible` |
-| `app.js` | DOM logic ทั้งหมด (ไม่มี pricing math) | ✅ แก้ D2, D3, D5, D6, D8, D10, D12, D13 ครบตามแผน |
-| `price-calculator.js` | pure pricing functions | ไม่แก้ (คงตรงกับ `kopor-line-bot` 100%) |
-| `service-worker.js` | offline caching, network-first | ✅ bump `CACHE_NAME` v15→v16 |
+| `index.html` | โครงหน้า: lock screen, tab bar, calc panel, messages panel | ✅ เพิ่ม `novalidate`, `max="999"`, `#syncPaymentMsgBtn`, ลิงก์ฟอนต์ `Sarabun`, ปุ่ม `#lockAgainBtn` บน header และช่องค้นหา `#messageSearchInput` |
+| `style.css` | mobile-first styling ทั้งหมด | ✅ ปรับ `--brand-dark`, ปุ่ม `>= 44px`, ฟอนต์ `1rem`, `.msg-edit-actions`, โหลด `'Sarabun'` ตัวแรก, `.app-header-inner` กึ่งกลาง `480px`, `.lock-header-btn`, `.message-search`, `.clear-search-btn` |
+| `app.js` | DOM logic ทั้งหมด (ไม่มี pricing math) | ✅ แก้ D2, D3, D5, D6, D8, D10, D12, D13, เพิ่มระบบค้นหาข้อความ D15, ปรับ `'คัดลอกแล้ว ✓'` และลบ Markdown/แก้คำผิดใน `DEFAULT_MESSAGE_SETS` (D16) |
+| `price-calculator.js` | pure pricing functions | ✅ เพิ่ม `Math.max(0, Math.floor(... || 0))` กันเลขทศนิยมใน 4 ฟังก์ชันภายใน (สูตรราคาคงเดิม 100% ตรง `kopor-line-bot`) |
+| `service-worker.js` | offline caching, network-first | ✅ เพิ่ม `{ ignoreSearch: true }` ใน `caches.match` และ bump `CACHE_NAME` เป็น `kopor-price-calc-v17` |
 | `manifest.json` | PWA manifest | ไม่แก้ |
 | `icons/icon-192.png`, `icons/icon-512.png` | ไอคอนสร้างเอง | ไม่แก้ |
 | `test/test-price-calculator.js` | `node test/test-price-calculator.js` | ไม่แก้ (2,150 assertions ผ่านครบ) |
 | `.devserver.js` | static file server สำหรับ dev เท่านั้น | ไม่แก้ |
 | `.claude/launch.json` | config ให้ preview_start เปิด dev server ได้ | ไม่แก้ |
-| `docs/audit/DEEPCHECK-2026-12-04.md` | รายงาน Deepcheck รอบแรก + สถานะแก้ D1–D16 | ใหม่ session นี้ (local only) |
-| `docs/relay/DEEPCHECK-FIX-PLAN.md`, `DEEPCHECK-FIX-OUTPUT.md` | แผนและผลลัพธ์รอบแก้ Deepcheck D1–D13 | ใหม่ session นี้ (local only) |
+| `docs/audit/DEEPCHECK-2026-12-04.md` | รายงาน Deepcheck รอบแรก + สถานะแก้ D1–D16 | อัปเดตครบทุกข้อแล้ว (local only) |
+| `docs/relay/DEEPCHECK-FIX-PLAN.md`, `DEEPCHECK-FIX-OUTPUT.md`, `DEEPCHECK-FIX2-PLAN.md`, `DEEPCHECK-FIX2-OUTPUT.md` | แผนและผลลัพธ์รอบแก้ Deepcheck D1–D13 และ D15–D16 | ใหม่ session นี้ (local only) |
 
 **โปรเจกต์พี่น้อง:** `C:\Users\LENOVO\1xClaude-Projects\kopor-line-bot` — ไม่มีการแก้ไขใน session นี้ (ยังคง GAS Deployment `@19`)
 
-## ✅ ทำไปถึงไหน (session นี้ — `DEEPCHECK-FIX` phase)
+## ✅ ทำไปถึงไหน (session นี้ — `DEEPCHECK-FIX` & `DEEPCHECK-FIX2` phases)
 - ✅ รัน `/deepcheck` เต็ม 9 มุมบนชุดจำลอง Tier 1 (Node + เบราว์เซอร์ Desktop `1280×800` และมือถือ `390×844`) สรุปรายงานลง `docs/audit/DEEPCHECK-2026-12-04.md` (พบ D1–D16)
-- ✅ แก้ไขรายการที่ผู้ใช้เลือกครบทั้ง 13 ข้อ (**D1–D13**) ผ่าน `plan-relay-auto` (D14–D16 ข้ามไว้ตามที่ผู้ใช้เลือก)
-- ✅ ทดสอบซ้ำหลังแก้: `node test/test-price-calculator.js` (2,150 passed), `node docs/relay/regression.js` (0/441 mismatch), `node docs/relay/crosscheck.js` (0 mismatch), `node --check app.js` / `service-worker.js`, ตรวจไม่พบ GAS Deployment ID ตกค้างใน `HANDOFF.md`, และตรวจซ้ำบนเบราว์เซอร์ Desktop + มือถือ `390×844` ผ่านครบทุกข้อ (0 console errors)
-- ✅ bump `CACHE_NAME` v15→v16 และอัปเดตสถานะใน `docs/audit/DEEPCHECK-2026-12-04.md` พร้อม commit/push ขึ้น GitHub Pages (`master`)
+- ✅ รอบแรก (`DEEPCHECK-FIX`, commit `8d2d59c`, `v16`): แก้และ deploy ข้อ **D1–D13** ครบเรียบร้อย
+- ✅ รอบสอง (`DEEPCHECK-FIX2`, `v17`): แก้ข้อ **D15 และ D16** ครบถ้วน และเจ้าของยืนยัน **คงสูตรราคาเดิมสำหรับ D14**
+- ✅ ทดสอบซ้ำหลังแก้ล่าสุด: `node test/test-price-calculator.js` (2,150 passed), `node docs/relay/regression.js` (0/441 mismatch), `node docs/relay/crosscheck.js` (0 mismatch), `calculateOrderPrice(2.5,0)=448` / `(0,2.5)=419`, `node --check` ผ่านทุกไฟล์, ตรวจไม่พบ GAS Deployment ID ตกค้างใน `HANDOFF.md`, และตรวจซ้ำบนเบราว์เซอร์ Desktop + มือถือ `390×844` ผ่านครบทุกข้อ (0 console errors)
+- ✅ bump `CACHE_NAME` v16→v17 และอัปเดตสถานะใน `docs/audit/DEEPCHECK-2026-12-04.md` พร้อม commit/push ขึ้น GitHub Pages (`master`)
 
 ## 🔁 Plan-relay state
 - Skill ที่ใช้: `plan-relay-auto`
-- สถานะ relay: `complete` (2026-12-04 19:15) — Phase `DEEPCHECK-FIX` ตรวจผ่านครบ AC1–AC13 และ deploy ขึ้น GitHub Pages (`v16`) แล้ว
-- ไฟล์แผน: `C:\Users\LENOVO\1xClaude-Projects\kopor-price-calculator\docs\relay\DEEPCHECK-FIX-PLAN.md`
-- OUTPUT ล่าสุด: `C:\Users\LENOVO\1xClaude-Projects\kopor-price-calculator\docs\relay\DEEPCHECK-FIX-OUTPUT.md`
+- สถานะ relay: `complete` (2026-12-05 02:07) — Phase `DEEPCHECK-FIX2` ตรวจผ่านครบ AC1–AC7 และ deploy ขึ้น GitHub Pages (`v17`) แล้ว
+- ไฟล์แผน: `C:\Users\LENOVO\1xClaude-Projects\kopor-price-calculator\docs\relay\DEEPCHECK-FIX2-PLAN.md`
+- OUTPUT ล่าสุด: `C:\Users\LENOVO\1xClaude-Projects\kopor-price-calculator\docs\relay\DEEPCHECK-FIX2-OUTPUT.md`
 - FIX LIST ที่ค้าง: ไม่มี
-- Phase ปัจจุบัน: `DEEPCHECK-FIX` (1/1 เสร็จสมบูรณ์)
-- AC ที่ผ่านแล้ว: AC1, AC2, AC3, AC4, AC5, AC6, AC7, AC8, AC9, AC10, AC11, AC12, AC13 / AC ที่ยังไม่ผ่าน: ไม่มี
+- Phase ปัจจุบัน: `DEEPCHECK-FIX2` (1/1 เสร็จสมบูรณ์)
+- AC ที่ผ่านแล้ว: AC1, AC2, AC3, AC4, AC5, AC6, AC7 / AC ที่ยังไม่ผ่าน: ไม่มี
 - Fix round ที่ใช้ไป: 0/3
 
 ## ▶️ Next Step ทันทีที่รับงานต่อ
-1. ใช้สกิล `plan-relay-auto` ทำต่อ อ่านแผนจาก `C:\Users\LENOVO\1xClaude-Projects\kopor-price-calculator\docs\relay\DEEPCHECK-FIX-PLAN.md` และ OUTPUT ล่าสุด (`C:\Users\LENOVO\1xClaude-Projects\kopor-price-calculator\docs\relay\DEEPCHECK-FIX-OUTPUT.md`) ก่อน ห้ามเขียนแผนใหม่ ให้ทำต่อจากรายการที่ค้างตัดสินใจ (D14–D16 ใน `docs/audit/DEEPCHECK-2026-12-04.md`) หรือรับโจทย์ใหม่จาก owner ได้เลย
-2. ถ้า owner ขอแก้ส่วนที่ค้างตัดสินใจจาก Deepcheck (**D14, D15, D16**) ให้อ่านรายละเอียดใน `docs/audit/DEEPCHECK-2026-12-04.md` ก่อนเริ่มวางแผน (โดยเฉพาะ D14 ซึ่งขัดกับ SPEC เดิมและอาจต้องอัปเดต `kopor-line-bot` คู่กันหากเปลี่ยนสูตรจัดส่ง)
-3. ถ้าแก้ไฟล์ใน `PRECACHE_URLS` อีก **ต้อง bump `CACHE_NAME`** (ปัจจุบัน `v16` → `v17` ครั้งถัดไป)
-4. ก่อน `git push` ทุกครั้ง เช็ค `gh auth status` ก่อนเสมอว่า active account เป็น `koporgroup2025-bot` (`gh auth switch --hostname github.com --user koporgroup2025-bot`)
-5. **สำคัญ:** GitHub Pages "build" status ขึ้น `built` ไม่ได้แปลว่า CDN sync ทั่วถึงแล้วทันที ให้เช็คเนื้อไฟล์ `service-worker.js` บน live URL ก่อนสรุปว่า deploy เสร็จ
+1. ใช้สกิล `plan-relay-auto` ทำต่อ อ่านแผนจาก `C:\Users\LENOVO\1xClaude-Projects\kopor-price-calculator\docs\relay\DEEPCHECK-FIX2-PLAN.md` และ OUTPUT ล่าสุด (`C:\Users\LENOVO\1xClaude-Projects\kopor-price-calculator\docs\relay\DEEPCHECK-FIX2-OUTPUT.md`) ก่อน ห้ามเขียนแผนใหม่ ขณะนี้ปิดรอบ `/deepcheck` ทั้ง 16 ข้อเรียบร้อยและ Live อยู่บน `v17` แล้ว — รอรับโจทย์ใหม่จาก owner ได้เลย
+2. หากแก้ไฟล์ใน `PRECACHE_URLS` อีก **ต้อง bump `CACHE_NAME`** (ปัจจุบัน `v17` → `v18` ครั้งถัดไป)
+3. ก่อน `git push` ทุกครั้ง เช็ค `gh auth status` ก่อนเสมอว่า active account เป็น `koporgroup2025-bot` (`gh auth switch --hostname github.com --user koporgroup2025-bot`)
+4. **สำคัญ:** GitHub Pages "build" status ขึ้น `built` ไม่ได้แปลว่า CDN sync ทั่วถึงแล้วทันที ให้เช็คเนื้อไฟล์ `service-worker.js` บน live URL ก่อนสรุปว่า deploy เสร็จ
 
 ## ⚠️ บทเรียน/ข้อผิดพลาดที่เจอมาแล้ว — ห้ามพลาดซ้ำ
 
@@ -157,7 +157,5 @@ Path หลัก: `C:\Users\LENOVO\1xClaude-Projects\kopor-price-calculator\`
 12. **ห้ามเขียน full GAS Deployment IDs หรือ secret webhook IDs ลงใน `HANDOFF.md` เด็ดขาด** — GitHub repository นี้เป็น public repo หากต้องการอ้างอิงในเอกสารให้ระบุเพียงหมายเลข deployment (เช่น `@19`) เท่านั้น เพื่อป้องกันการเปิดเผย endpoint ID ต่อสาธารณะ
 13. **HTML5 `pattern` และ `localStorage` ในเบราว์เซอร์จำกัดสิทธิ์** — ห้ามใส่ `pattern="[0-9]*"` คู่กับ `.trim()` เพราะเบราว์เซอร์จะบล็อก submit ก่อน JS ได้ trim และต้องครอบ `localStorage` ด้วย `try/catch` เสมอเพื่อไม่ให้แอปพังทั้งหน้าใน in-app browser
 
-## ❓ คำถามค้าง (รอคุณตัดสินใจจาก `/deepcheck` รอบ 2026-12-04)
-- **D14 (🟡 ขัดกับ SPEC ที่ตกลงไว้ — เสนอพิจารณา):** ออเดอร์ใหญ่บางคู่สั่งเพิ่ม 1 กระปุกแล้วราคาถูกลง (เช่น จัดส่ง `หมึก 19 = 3,455` → `หมู 1 + หมึก 19 = 3,438`; รับเอง `หมึก 14 = 2,516` → `หมู 1 + หมึก 14 = 2,455`) — ตัดสินใจว่าจะคงสูตรเดิมไว้หรือปรับกติกา (หากปรับฝั่งจัดส่งต้องแก้ `kopor-line-bot` คู่กัน)
-- **D15 (🟡 ทางที่ดีกว่า — แรงแก้ S):** ออฟไลน์พังเมื่อ URL มี query string (`ignoreSearch: true`), เพิ่มช่องค้นหาในแท็บชุดข้อความ, และย้ายปุ่ม "ล็อกหน้าจออีกครั้ง" ออกมาจากเมนูตั้งค่าเลขบัญชี
-- **D16 (⚪ เก็บงานละเอียด — แรงแก้ S):** ลบดอกจัน Markdown `**` ที่แสดงตรงๆ ในแชท LINE (`promo` / `cookMoo`), แก้คำสะกดผิด 3 จุด (`เสริฟ`, `ทรัฟเฟิ้ล`, `รวมเวลาใช้เวลา`), โหลดฟอนต์ Sarabun จริง / จัดแนวหัวเว็บเดสก์ท็อป, และใส่ `Math.floor` กันเลขทศนิยมใน `calculateSquidPrice` / `calculateColdPrice`
+## ❓ คำถามค้าง
+- ไม่มี — ปิดรอบ `/deepcheck` ครบทั้ง 16 ข้อแล้ว (แก้และ deploy ครบ D1–D13 + D15–D16 ขึ้น Live `v17`, และเจ้าของยืนยันคงสูตรเดิมสำหรับ D14)

@@ -277,14 +277,37 @@
     const base = calculateColdPrice(total);
 
     // Candidate A: merged — combined qty into the cold table, flat +50/กระปุก
-    // squid surcharge. The buckets are all `cold`-family; the surcharge is
-    // folded in later by formatOrderSteps() once it knows which units
-    // (moo/kwabee/squid) actually landed in each bucket.
+    // squid surcharge. However, any `repeat` bucket (size 5 or 7) that ends
+    // up containing 100% pure squid (0 cold units) must NOT claim cold's
+    // -156 repeat-shipping discount (833 vs squid's 889); route those pure
+    // squid units through squidTailBuckets() so all cold buckets stay first
+    // and adding a cold jar never makes an order cheaper at large quantities.
+    let remCold = coldQty;
+    const coldBuckets = [];
+    let aTotal = 0;
+    let pureSquidRepeatQty = 0;
+    for (const b of base.buckets) {
+      const usedCold = Math.min(remCold, b.size);
+      remCold -= usedCold;
+      const usedSquid = b.size - usedCold;
+      if (b.family === 'cold' && b.kind === 'repeat' && usedCold === 0) {
+        pureSquidRepeatQty += b.size;
+      } else {
+        coldBuckets.push(b);
+        aTotal += b.price + usedSquid * 50;
+      }
+    }
+    let aBuckets = coldBuckets;
+    if (pureSquidRepeatQty > 0) {
+      const sqTail = squidTailBuckets(pureSquidRepeatQty);
+      aBuckets = coldBuckets.concat(sqTail.buckets);
+      aTotal += sqTail.cost;
+    }
     const candidateA = {
-      total: base.total + squidQty * 50,
+      total: aTotal,
       shipping: base.shipping,
-      grand: base.total + squidQty * 50 + base.shipping,
-      buckets: base.buckets,
+      grand: aTotal + base.shipping,
+      buckets: aBuckets,
     };
 
     const candidates = [candidateA];

@@ -235,6 +235,28 @@ const cases = [
     grand: 1079,
     shipping: 0,
   },
+  {
+    name: 'D14 คละ cold 5 + หมึก 5 (repeat หมึกล้วนคิดเรตหมึก 889)',
+    qtys: { squidQty: 5, mooQty: 5, kwabeeQty: 0 },
+    grand: 1628,
+    shipping: 0,
+    steps: [
+      '1) โปรหมู/แตงกวา [ส่งเย็น] 5 กระปุก = 739 บาท (ส่งฟรี)\n   หมูหมัดฮุค 5',
+      '2) โปรหมึกกังฟู [ส่งปกติ] 5 กระปุก = 889 บาท (ไม่คิดค่าส่งซ้ำ)\n   หมึกกังฟู 5',
+    ],
+  },
+  {
+    name: 'D14 คละ cold 1 + หมึก 9 (ไม่ถูกกว่าหมึก 9)',
+    qtys: { squidQty: 9, mooQty: 1, kwabeeQty: 0 },
+    grand: 1828,
+    shipping: 0,
+  },
+  {
+    name: 'D14 คละ cold 1 + หมึก 19 (ไม่ถูกกว่าหมึก 19)',
+    qtys: { squidQty: 19, mooQty: 1, kwabeeQty: 0 },
+    grand: 3606,
+    shipping: 0,
+  },
 ];
 
 let totalChecks = 0;
@@ -339,6 +361,9 @@ const pickupCases = [
   { args: [2, 4, 3], grand: 1267, pickupLine: 'รับเองที่ร้าน: คืนค่าส่งเย็นที่รวมในโปร = -150 บาท' },
   { args: [3, 0, 1], grand: 578, pickupLine: 'รับเองที่ร้าน: ไม่มีค่าจัดส่ง' },
   { args: [0, 0, 0], grand: 0, pickupLine: '' },
+  { args: [1, 0, 9], grand: 1678, pickupLine: 'รับเองที่ร้าน: คืนค่าส่งเย็นที่รวมในโปร = -150 บาท' },
+  { args: [1, 0, 14], grand: 2567, pickupLine: 'รับเองที่ร้าน: คืนค่าส่งเย็นที่รวมในโปร = -150 บาท' },
+  { args: [1, 0, 19], grand: 3456, pickupLine: 'รับเองที่ร้าน: คืนค่าส่งเย็นที่รวมในโปร = -150 บาท' },
 ];
 for (const c of pickupCases) {
   totalChecks++;
@@ -383,6 +408,62 @@ for (let moo = 0; moo <= 8; moo++) {
   }
 }
 console.log(`Pickup sweep done: moo 0..8 x kwabee 0..8 x squid 0..12, non-empty combos checked.`);
+
+// Sweep: bucket-order & monotonicity invariants across cold 0..20 x squid 0..20.
+// All `cold`-family buckets must appear strictly before any `squid`-family bucket,
+// and for non-empty orders the ONLY transitions where +1 cold or +1 squid lowers
+// `grand` (in delivery OR pickup) are the two intentional 4->5 free-shipping
+// thresholds: (4, 0) -> (5, 0) and (1, 3) -> (2, 3).
+const allowedColdDrops = new Set(['4,0', '1,3']);
+for (let c = 0; c <= 20; c++) {
+  for (let s = 0; s <= 20; s++) {
+    totalChecks++;
+    const r = calculateOrderPrice(c, s);
+    let seenSquidBucket = false;
+    for (const b of r.buckets) {
+      if (b.family === 'squid') {
+        seenSquidBucket = true;
+      } else if (seenSquidBucket) {
+        failures++;
+        console.log(`FAIL - bucket order c=${c} s=${s}: cold bucket after squid bucket`);
+        break;
+      }
+    }
+
+    if (c + s === 0) continue;
+    const p = calculatePickupQuote(c, 0, s);
+
+    if (c < 20) {
+      totalChecks++;
+      const rNextC = calculateOrderPrice(c + 1, s);
+      const pNextC = calculatePickupQuote(c + 1, 0, s);
+      const isAllowed = allowedColdDrops.has(`${c},${s}`);
+      if (rNextC.grand < r.grand && !isAllowed) {
+        failures++;
+        console.log(`FAIL - delivery +1 cold drop (${c},${s})->(${c + 1},${s}): ${r.grand} -> ${rNextC.grand}`);
+      }
+      if (pNextC.grand < p.grand && !isAllowed) {
+        failures++;
+        console.log(`FAIL - pickup +1 cold drop (${c},${s})->(${c + 1},${s}): ${p.grand} -> ${pNextC.grand}`);
+      }
+    }
+
+    if (s < 20) {
+      totalChecks++;
+      const rNextS = calculateOrderPrice(c, s + 1);
+      const pNextS = calculatePickupQuote(c, 0, s + 1);
+      if (rNextS.grand < r.grand) {
+        failures++;
+        console.log(`FAIL - delivery +1 squid drop (${c},${s})->(${c},${s + 1}): ${r.grand} -> ${rNextS.grand}`);
+      }
+      if (pNextS.grand < p.grand) {
+        failures++;
+        console.log(`FAIL - pickup +1 squid drop (${c},${s})->(${c},${s + 1}): ${p.grand} -> ${pNextS.grand}`);
+      }
+    }
+  }
+}
+console.log(`Monotonicity & bucket-order sweep done: cold 0..20 x squid 0..20 checked.`);
 
 if (failures > 0) {
   console.log(`\n${failures} test(s) failed.`);
